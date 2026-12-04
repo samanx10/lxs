@@ -102,7 +102,7 @@ export const CHECKS: readonly CheckDef[] = [
     title: 'Add a web decoy',
     why: 'Most attacks on a web app start with a scan for admin pages and leaked files. A web decoy catches that scan on your own domain, before it finds anything real.',
     fix: {
-      snippet: "{ type: 'web-admin', mount: '/admin' }",
+      snippet: "t.create('web-admin', '/admin');",
       cli: 'lxs build',
       text: 'Add a web-admin or web-bait decoy to decoy.config.ts, then rebuild.',
     },
@@ -123,7 +123,7 @@ export const CHECKS: readonly CheckDef[] = [
     title: 'Add a network decoy',
     why: 'Attackers who get past the web tier go for SSH and databases next. A network decoy shows lateral movement that a web decoy cannot see.',
     fix: {
-      snippet: "{ type: 'ssh', mount: 2222 }",
+      snippet: "t.create('ssh', 2222, { persona: 'db-backup' });",
       cli: 'lxs build',
       text: 'Add an ssh, postgres or redis decoy to decoy.config.ts, then rebuild.',
     },
@@ -179,7 +179,7 @@ export const CHECKS: readonly CheckDef[] = [
     title: 'Connect a healthy alert channel',
     why: 'A critical incident nobody hears about is a missed incident. A channel that has delivered at least once is one you know works.',
     fix: {
-      href: '/settings#notifications',
+      href: '/settings?section=alerts#notifications',
       text: 'Add a Slack or webhook channel in Settings → Notifications and send a test.',
     },
     evaluate: (f) => {
@@ -249,7 +249,7 @@ export const CHECKS: readonly CheckDef[] = [
     title: 'Review the allowlist',
     why: 'Your own scanners and uptime checks belong on the allowlist so they are never blocked; anything else on it is never blocked either. Check it is still right.',
     fix: {
-      href: '/settings#allow',
+      href: '/settings?section=general#allow',
       text: 'Check the allowlist in Settings and confirm it (or save a change).',
     },
     evaluate: (f, now) => {

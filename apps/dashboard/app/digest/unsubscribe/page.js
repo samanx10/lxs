@@ -75,7 +75,11 @@ function Unsubscribe() {
               </Button>
             </div>
           )}
-          <Button variant="ghost" render={<Link href="/settings#digest" />} nativeButton={false}>
+          <Button
+            variant="ghost"
+            render={<Link href="/settings?section=alerts#digest" />}
+            nativeButton={false}
+          >
             Digest settings
           </Button>
         </section>

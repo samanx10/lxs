@@ -276,6 +276,8 @@ function normMatrix(m) {
 export const api = {
   projects: async () => list(await tracked("/v1/projects")),
   createProject: (body) => mutate("/v1/projects", "POST", body),
+  /** Owner only. Allowlist, retention and AI narration; the server audits and bumps policy. */
+  updateProject: async (body) => mutate(`/v1/projects/${e(await resolveProject())}`, "PATCH", body),
   createKey: async (body) => mutate(`/v1/projects/${e(await resolveProject())}/keys`, "POST", body),
   revokeKey: async (kid) =>
     mutate(`/v1/projects/${e(await resolveProject())}/keys/${e(kid)}`, "DELETE"),
