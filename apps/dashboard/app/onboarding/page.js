@@ -33,7 +33,7 @@ const STEPS = {
     action: { href: "/settings", label: "Open settings" },
   },
   key: {
-    note: "The key is shown once; `npx lxs init` asks for it. Keys are write-only, so a leak can't read your incidents.",
+    note: "The key is shown once, and npx lxs init asks for it. Keys are write-only, so a leak can't read your incidents.",
     action: { href: "/settings", label: "Create a key in settings" },
   },
   sdk: { code: "npm i lxs", note: "Then add the one-line middleware to your app." },

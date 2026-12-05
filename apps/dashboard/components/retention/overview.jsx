@@ -61,7 +61,7 @@ export function MilestonesStrip({ items }) {
   const reached = strip.filter((m) => m.reached).length;
   return (
     <Card title="Milestones" sub={`${reached} of ${strip.length} reached`} flush>
-      <ul className="m-0 grid list-none grid-cols-1 gap-x-4 p-0 sm:grid-cols-2">
+      <ul className="m-0 grid list-none grid-cols-1 p-0 sm:grid-cols-2">
         {strip.map((m) => (
           <li
             key={m.key}
@@ -75,7 +75,7 @@ export function MilestonesStrip({ items }) {
             <span className="flex min-w-0 flex-col">
               <span
                 className={cn(
-                  "truncate text-sm",
+                  "text-sm text-pretty",
                   m.reached ? "font-medium text-foreground" : "text-muted-foreground",
                 )}
                 title={m.description || m.title}

@@ -139,8 +139,8 @@ export default function MembersPanel() {
             Members
           </h2>
           <p className="m-0 mt-0.5 max-w-[70ch] text-sm text-muted-foreground">
-            People in {data?.org?.name || "this organization"}. Owners manage keys, settings and
-            members; analysts work incidents; viewers read.
+            People in {(data?.org?.name || "this organization").replace(/\.+$/, "")}. Owners manage
+            keys, settings and members; analysts work incidents; viewers read.
           </p>
         </div>
         <Button

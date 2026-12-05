@@ -2,6 +2,7 @@
 // External live store: REST bootstrap + SSE (or a simulated stream in demo mode) -> useStore().
 import { useSyncExternalStore } from "react";
 import { api, isDemo, PROJECT, resolveProject, streamUrl, subscribeDemo } from "./core";
+import { SAMPLE_CHANGED } from "./first-run";
 import { nextLiveEvent } from "./mock";
 import { connectStream } from "./sse";
 
@@ -315,6 +316,9 @@ function start() {
     schedulePoll();
     if (document.visibilityState !== "hidden") reconcile();
   });
+  // Loading or clearing sample data adds or deletes incidents without stream frames for
+  // the deletions, so refetch (and bump `rev` for pages with their own endpoints).
+  window.addEventListener(SAMPLE_CHANGED, scheduleRefresh);
 }
 
 function subscribe(l) {

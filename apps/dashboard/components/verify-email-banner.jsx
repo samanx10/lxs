@@ -36,9 +36,12 @@ export function VerifyEmailBanner() {
     >
       <MailWarning aria-hidden className="size-4 shrink-0 text-warn" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        <strong className="font-semibold">Confirm your email address.</strong> We sent a link to{" "}
-        {user.email}. Until you follow it, you can look around but can't create ingest keys or
-        invite people.
+        <strong className="font-semibold">Confirm your email address.</strong>{" "}
+        {/* Phones get the headline only; the explanation would push the page below the fold. */}
+        <span className="hidden sm:inline">
+          We sent a link to {user.email}. Until you follow it, you can look around but can't create
+          ingest keys or invite people.
+        </span>
         {state.note ? (
           <span className={state.error ? "ml-1 text-destructive" : "ml-1 text-muted-foreground"}>
             {state.note}

@@ -36,7 +36,7 @@ import { getAllowMock, loadConfig } from "../lib/config";
 import { api, coreUrl, resolveProject, setActiveProject } from "../lib/core";
 import { useApiProblem, useDemo } from "../lib/hooks";
 import { setMe } from "../lib/identity";
-import { isActive, NAV, NAV_ITEMS } from "../lib/nav";
+import { isActive, NAV, NAV_ITEMS, SECONDARY_PAGES } from "../lib/nav";
 import { useStore } from "../lib/store";
 import { CommandPalette, Kbd, useModKeyLabel, usePaletteShortcut } from "./command-palette";
 import { SampleDataBanner } from "./sample-data-banner";
@@ -209,7 +209,9 @@ function AppShell({ children, path }) {
           ref={scrollRef}
           data-scroll-root
           className={cn(
-            "panel flex min-w-0 flex-col bg-background",
+            // `relative`: absolutely positioned descendants (sr-only labels) anchor to the
+            // scroll panel, not <body>, so they can't stretch the page and add a 2nd scrollbar.
+            "panel relative flex min-w-0 flex-col bg-background",
             "md:min-h-0 md:overflow-y-auto md:border-l md:border-border",
             "lg:m-2 lg:ml-0 lg:rounded-xl lg:border lg:shadow-panel dark:lg:shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]",
           )}
@@ -539,7 +541,9 @@ function UserMenu({ user, mock, rail }) {
 /* ───────── Topbar ───────── */
 
 function Crumbs({ path, ready }) {
-  const cur = NAV_ITEMS.find((i) => isActive(path, i.href));
+  const cur =
+    NAV_ITEMS.find((i) => isActive(path, i.href)) ??
+    SECONDARY_PAGES.find((i) => isActive(path, i.href));
   const parts = path.split("/").filter(Boolean);
   const leafId = parts.length > 1 ? parts[1] : null;
   return (

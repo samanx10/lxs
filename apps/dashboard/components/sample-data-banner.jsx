@@ -29,6 +29,14 @@ export function SampleDataBanner() {
     return () => window.removeEventListener(SAMPLE_CHANGED, refresh);
   }, [refresh]);
 
+  // Detection needs a few seconds to turn sample events into incidents: re-check until they land.
+  const processing = Boolean(status?.loaded) && !(status?.sample_incidents > 0);
+  useEffect(() => {
+    if (!processing) return;
+    const t = setInterval(refresh, 3000);
+    return () => clearInterval(t);
+  }, [processing, refresh]);
+
   if (!status?.loaded) return null;
   const n = status.sample_incidents;
 
@@ -60,10 +68,13 @@ export function SampleDataBanner() {
       <FlaskConical aria-hidden className="size-4 shrink-0 text-link" />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <strong className="font-semibold">You're looking at sample data.</strong>{" "}
-        {n > 0
-          ? `${n} ${n === 1 ? "incident is" : "incidents are"} labelled "Sample data" and come from documentation addresses (192.0.2.0/24). `
-          : "Sample events are still being processed. "}
-        Clear it before you go live so it doesn't mix with real catches.
+        {/* Phones get the headline only; the explanation would push the page below the fold. */}
+        <span className="hidden sm:inline">
+          {n > 0
+            ? `${n} ${n === 1 ? "incident is" : "incidents are"} labelled "Sample data" and come from documentation addresses (192.0.2.0/24). `
+            : "Sample events are still being processed. "}
+          Clear it before you go live so it doesn't mix with real catches.
+        </span>
       </span>
       <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
         Clear sample data

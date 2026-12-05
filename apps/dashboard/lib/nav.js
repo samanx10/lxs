@@ -57,6 +57,12 @@ export const NAV = [
 /** Flat list of every page, in sidebar order (breadcrumb, command palette). */
 export const NAV_ITEMS = NAV.flatMap((g) => g.items.map((i) => ({ ...i, group: g.group })));
 
+/** Pages reached from inside other pages (not in the sidebar); used for the breadcrumb. */
+export const SECONDARY_PAGES = [
+  { href: "/coverage-score", label: "Coverage" },
+  { href: "/digest", label: "Weekly digest" },
+];
+
 export function isActive(pathname, href) {
   if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);

@@ -47,11 +47,7 @@ export default function CoveragePage() {
       ) : error && !report ? (
         <ErrorState error={error} onRetry={reload} what="the coverage report" />
       ) : (
-        <CoverageReport
-          data={report}
-          onReviewAllowlist={reviewAllowlist}
-          reviewing={reviewing}
-        />
+        <CoverageReport data={report} onReviewAllowlist={reviewAllowlist} reviewing={reviewing} />
       )}
     </div>
   );
