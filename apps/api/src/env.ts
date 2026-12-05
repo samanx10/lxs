@@ -53,7 +53,8 @@ const EnvSchema = z.object({
     .int()
     .positive()
     .default(2 * 1024 * 1024),
-  PUBLIC_URL: z.string().default('http://localhost:8080'),
+  // Where the API is reachable from outside (Slack request URL, links). Unset: http://localhost:<PORT>.
+  PUBLIC_URL: z.string().optional(),
   DEMO_MODE: bool,
   // Optional: without a real key every incident keeps its deterministic template summary.
   LLM_PROVIDER: z.string().optional(),
@@ -110,7 +111,7 @@ const EnvSchema = z.object({
   CREDENTIAL_PEPPER: z.string().min(16).default(DEV_CREDENTIAL_PEPPER),
 });
 
-export type Env = z.infer<typeof EnvSchema>;
+export type Env = Omit<z.infer<typeof EnvSchema>, 'PUBLIC_URL'> & { PUBLIC_URL: string };
 
 /** 32 raw bytes from 64 hex chars or base64/base64url, else null. */
 export function decodeKey32(v: string): Buffer | null {
@@ -131,7 +132,10 @@ function load(): Env {
       console.error(`  ${issue.path.join('.')}: ${issue.message}`);
     process.exit(1);
   }
-  const env = parsed.data;
+  const env = {
+    ...parsed.data,
+    PUBLIC_URL: parsed.data.PUBLIC_URL ?? `http://localhost:${parsed.data.PORT}`,
+  };
   if (env.NODE_ENV === 'production' && env.SESSION_SECRET === 'dev-only-session-secret-change-me') {
     console.error('SESSION_SECRET must be set in production');
     process.exit(1);

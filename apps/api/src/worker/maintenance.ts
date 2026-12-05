@@ -25,6 +25,17 @@ export async function sensorStaleness(): Promise<void> {
     await db.execute(dsql`update decoys set status = ${r.status} where sensor_id = ${r.id}::uuid`);
     await publish(r.project_id, 'sensor.status', { id: r.id, status: r.status });
   }
+  // A decoy can't be healthier than the sensor that reports it. Status is only copied on a
+  // sensor transition above, so a decoy marked online afterwards would otherwise stay
+  // "online" next to a sensor that went silent days ago.
+  const drifted = (await db.execute(dsql`
+    update decoys d set status = s.status
+    from sensors s
+    where d.sensor_id = s.id and s.status <> 'online' and d.status = 'online'
+    returning d.project_id
+  `)) as unknown as { project_id: string }[];
+  for (const p of new Set(drifted.map((r) => r.project_id)))
+    await publish(p, 'sensor.status', { reconciled: true });
 }
 
 /** blocklist-expiry (every minute): remove expired entries and bump policy_version so agents drop them. */

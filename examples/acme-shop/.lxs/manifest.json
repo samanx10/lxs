@@ -71,6 +71,10 @@
       ]
     }
   ],
+  "bait": {
+    "seed": "99962412171e5f8c14c3bf97fdb09e22",
+    "epoch": "2026-12-01"
+  },
   "posture": {
     "ds-web": {
       "network": "none",
