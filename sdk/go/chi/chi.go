@@ -10,7 +10,7 @@ package lxschi
 import (
 	"net/http"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
+	lxs "github.com/samanx10/lxs/sdk/go"
 )
 
 // Middleware returns m.Handler as a chi middleware.

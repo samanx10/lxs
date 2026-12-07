@@ -11,7 +11,7 @@ package lxsgin
 import (
 	"github.com/gin-gonic/gin"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
+	lxs "github.com/samanx10/lxs/sdk/go"
 )
 
 // Middleware returns a gin handler that runs the LXS checks. Decoy paths and blocked clients are

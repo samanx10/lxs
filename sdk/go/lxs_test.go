@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
-	"github.com/SamanPandey-in/lxs/sdk/go/lxstest"
+	lxs "github.com/samanx10/lxs/sdk/go"
+	"github.com/samanx10/lxs/sdk/go/lxstest"
 )
 
 func start(t *testing.T, cfg lxs.Config, opts lxstest.Options) (*lxs.Middleware, *lxstest.FakeAgent) {

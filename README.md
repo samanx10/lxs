@@ -195,7 +195,7 @@ the same conformance vectors as the Node middleware. Generate the sidecars with 
 above, then:
 
 ```go
-m, err := lxsyaml.New("lxs.yaml") // github.com/SamanPandey-in/lxs/sdk/go/lxsyaml
+m, err := lxsyaml.New("lxs.yaml") // github.com/samanx10/lxs/sdk/go/lxsyaml
 if err != nil {
 	log.Fatal(err)
 }

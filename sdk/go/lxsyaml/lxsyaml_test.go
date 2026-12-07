@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
+	lxs "github.com/samanx10/lxs/sdk/go"
 )
 
 const example = `# yaml-language-server: $schema=../../sdk/lxs/schema/lxs.schema.json

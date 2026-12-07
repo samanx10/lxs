@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
+	lxs "github.com/samanx10/lxs/sdk/go"
 	"go.yaml.in/yaml/v3"
 )
 

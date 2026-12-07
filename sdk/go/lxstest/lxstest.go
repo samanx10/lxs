@@ -15,8 +15,8 @@ import (
 	"sync"
 	"sync/atomic"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
-	"github.com/SamanPandey-in/lxs/sdk/go/internal/sock"
+	lxs "github.com/samanx10/lxs/sdk/go"
+	"github.com/samanx10/lxs/sdk/go/internal/sock"
 )
 
 // Options configures StartFakeAgent.

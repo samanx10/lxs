@@ -10,7 +10,7 @@ import (
 	"os"
 	"os/signal"
 
-	bench "github.com/SamanPandey-in/lxs/conformance/bench/go"
+	bench "github.com/samanx10/lxs/conformance/bench/go"
 )
 
 func serve(h http.Handler) string {

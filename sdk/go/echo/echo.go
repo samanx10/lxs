@@ -8,7 +8,7 @@ package lxsecho
 import (
 	"github.com/labstack/echo/v4"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
+	lxs "github.com/samanx10/lxs/sdk/go"
 )
 
 // Middleware returns an Echo middleware that runs the LXS checks. Decoy paths and blocked clients

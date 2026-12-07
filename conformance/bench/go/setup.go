@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
-	"github.com/SamanPandey-in/lxs/sdk/go/lxstest"
+	lxs "github.com/samanx10/lxs/sdk/go"
+	"github.com/samanx10/lxs/sdk/go/lxstest"
 )
 
 // Policy is the policy the fake agent serves: 1000 exact addresses and 50 CIDRs on the blocklist,

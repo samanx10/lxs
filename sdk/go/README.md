@@ -15,9 +15,9 @@ library.
 ## Install
 
 ```sh
-go get github.com/SamanPandey-in/lxs/sdk/go          # core, net/http, chi, lxs.yaml loader
-go get github.com/SamanPandey-in/lxs/sdk/go/gin      # gin adapter (separate module)
-go get github.com/SamanPandey-in/lxs/sdk/go/echo     # echo v4 adapter (separate module)
+go get github.com/samanx10/lxs/sdk/go          # core, net/http, chi, lxs.yaml loader
+go get github.com/samanx10/lxs/sdk/go/gin      # gin adapter (separate module)
+go get github.com/samanx10/lxs/sdk/go/echo     # echo v4 adapter (separate module)
 ```
 
 The gin and echo adapters are separate modules so their dependencies never reach apps that do not
@@ -42,7 +42,7 @@ decoys:
 ```
 
 ```go
-m, err := lxsyaml.New("lxs.yaml") // import "github.com/SamanPandey-in/lxs/sdk/go/lxsyaml"
+m, err := lxsyaml.New("lxs.yaml") // import "github.com/samanx10/lxs/sdk/go/lxsyaml"
 if err != nil {
 	log.Fatal(err)
 }
@@ -87,7 +87,7 @@ log.Fatal(http.ListenAndServe(":8080", m.Handler(mux)))
 
 ```go
 r := chi.NewRouter()
-r.Use(lxschi.Middleware(m)) // import lxschi "github.com/SamanPandey-in/lxs/sdk/go/chi"
+r.Use(lxschi.Middleware(m)) // import lxschi "github.com/samanx10/lxs/sdk/go/chi"
 r.Get("/api/products", products)
 ```
 
@@ -95,7 +95,7 @@ r.Get("/api/products", products)
 
 ```go
 r := gin.New()
-r.Use(lxsgin.Middleware(m)) // import lxsgin "github.com/SamanPandey-in/lxs/sdk/go/gin"; before any route
+r.Use(lxsgin.Middleware(m)) // import lxsgin "github.com/samanx10/lxs/sdk/go/gin"; before any route
 r.GET("/api/products", products)
 ```
 
@@ -106,7 +106,7 @@ strongest guarantee, wrap the engine: `http.ListenAndServe(":8080", m.Handler(r)
 
 ```go
 e := echo.New()
-e.Pre(lxsecho.Middleware(m)) // import lxsecho "github.com/SamanPandey-in/lxs/sdk/go/echo"; Pre, not Use
+e.Pre(lxsecho.Middleware(m)) // import lxsecho "github.com/samanx10/lxs/sdk/go/echo"; Pre, not Use
 e.GET("/api/products", products)
 ```
 

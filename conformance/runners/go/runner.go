@@ -19,11 +19,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/labstack/echo/v4"
 
-	lxs "github.com/SamanPandey-in/lxs/sdk/go"
-	lxschi "github.com/SamanPandey-in/lxs/sdk/go/chi"
-	lxsecho "github.com/SamanPandey-in/lxs/sdk/go/echo"
-	lxsgin "github.com/SamanPandey-in/lxs/sdk/go/gin"
-	"github.com/SamanPandey-in/lxs/sdk/go/lxstest"
+	lxs "github.com/samanx10/lxs/sdk/go"
+	lxschi "github.com/samanx10/lxs/sdk/go/chi"
+	lxsecho "github.com/samanx10/lxs/sdk/go/echo"
+	lxsgin "github.com/samanx10/lxs/sdk/go/gin"
+	"github.com/samanx10/lxs/sdk/go/lxstest"
 )
 
 // Frameworks the Go SDK ships adapters for.

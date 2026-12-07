@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/SamanPandey-in/lxs/sdk/go/internal/sock"
+	"github.com/samanx10/lxs/sdk/go/internal/sock"
 )
 
 // Middleware is safe for concurrent use. Create it once with New and Close it on shutdown.
