@@ -1,0 +1,67 @@
+{
+  "generated_by": "falsedoor 0.1.0",
+  "version": 1,
+  "service": "shop",
+  "decoys": [
+    {
+      "id": "web-admin-admin",
+      "type": "web-admin",
+      "mount": "/admin",
+      "brand": "Acme Shop",
+      "acceptCredentials": [
+        [
+          "admin",
+          "admin"
+        ]
+      ],
+      "panel": "customers"
+    },
+    {
+      "id": "web-bait-env",
+      "type": "web-bait",
+      "mount": "/.env",
+      "template": "dotenv",
+      "breadcrumbs": true
+    },
+    {
+      "id": "web-bait-backup-sql",
+      "type": "web-bait",
+      "mount": "/backup.sql",
+      "template": "sql-dump",
+      "breadcrumbs": true
+    }
+  ],
+  "breadcrumbs": {
+    "ssh": {
+      "host": "db-backup-01",
+      "port": 2222,
+      "user": "deploy"
+    },
+    "adminMount": "/admin"
+  },
+  "bait": {
+    "app_key": "base64:QD4b1OfZ/5dgrzl3g0501zJ46I8gAUbQ/7qPMNQqLV4=",
+    "hosts": {
+      "app": "web-prod-03",
+      "db": "postgres-02"
+    },
+    "postgres": {
+      "server": "15.5 (Debian 15.5-1.pgdg120+1)",
+      "dump": "15.5 (Debian 15.5-1.pgdg120+1)"
+    },
+    "dumped_at": "2026-11-22T01:39:18Z",
+    "versions": {
+      "nginx": "1.24.0",
+      "apache": "2.4.52 (Ubuntu)",
+      "php": "8.1.27",
+      "wordpress": "6.4.2",
+      "phpmyadmin": "5.2.0"
+    },
+    "asset_build": "5ff2fe65",
+    "assets_modified": "Tue, 11 Aug 2026 18:44:15 GMT",
+    "git": {
+      "org": "ops-infra",
+      "branch": "main"
+    }
+  }
+}

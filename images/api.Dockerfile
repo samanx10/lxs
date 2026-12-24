@@ -1,5 +1,5 @@
-# LXS platform API (ROLE=api|worker|all). Build context = repo root:
-#   docker build -f images/api.Dockerfile -t lxs-api .
+# Falsedoor platform API (ROLE=api|worker|all). Build context = repo root:
+#   docker build -f images/api.Dockerfile -t falsedoor-api .
 FROM node:22-alpine AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable
@@ -10,7 +10,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* .npmrc* ./
 COPY packages/schema/package.json packages/schema/
 COPY packages/detection/package.json packages/detection/
 COPY apps/api/package.json apps/api/
-RUN pnpm install --no-frozen-lockfile --filter @lxs/api...
+RUN pnpm install --no-frozen-lockfile --filter @falsedoor/api...
 
 FROM base AS runtime
 ENV NODE_ENV=production ROLE=all PORT=8080

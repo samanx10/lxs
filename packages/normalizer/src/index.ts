@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import type { DecoyEvent, EventType } from '@lxs/schema';
+import type { DecoyEvent, EventType } from '@falsedoor/schema';
 import { monotonicFactory } from 'ulid';
 
 /* -------------------------------------------------------------------------- */

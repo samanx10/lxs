@@ -1,8 +1,8 @@
 # Containment proof
 
-LXS claims that its decoys are sensors and never a pivot. That claim holds only on Docker Engine on a
+Falsedoor claims that its decoys are sensors and never a pivot. That claim holds only on Docker Engine on a
 Linux host, because the host firewall rules (`infra/victim/ds-firewall.sh`) cannot apply inside
-Docker Desktop's VM. This folder holds the evidence: dated `lxs selftest` outputs from a real Linux
+Docker Desktop's VM. This folder holds the evidence: dated `falsedoor selftest` outputs from a real Linux
 host, named `selftest-<YYYY-MM-DD>.txt`.
 
 Until a file like that exists here, the containment claim is "built, not yet proven". See
@@ -16,14 +16,14 @@ self-hosted Linux runner it:
 1. installs the workspace and builds the SDK;
 2. builds the five sensor images from the commit (`infra/victim/build-images.sh`), or, on a manual
    run with `images: registry`, uses the published `<IMAGE_NAMESPACE>/*:<sdk version>` images;
-3. writes `examples/acme-shop/.env.lxs` and runs `lxs build`;
-4. starts `docker compose -f docker-compose.yml -f lxs.compose.yml up -d`;
+3. writes `examples/acme-shop/.env.falsedoor` and runs `falsedoor build`;
+4. starts `docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d`;
 5. installs and checks the host firewall rules (`sudo ds-firewall.sh`, then `--check`);
-6. runs `lxs selftest` **as root**, so the `DOCKER-USER + INPUT rules` check is counted rather than
+6. runs `falsedoor selftest` **as root**, so the `DOCKER-USER + INPUT rules` check is counted rather than
    skipped;
 7. uploads the output as the `selftest-<date>` artifact (always, pass or fail), and, if enabled,
    commits it here as `docs/containment/selftest-<date>.txt` (only on a pass);
-8. tears the stack down (`down -v`) and deletes `.env.lxs` and `.lxs/secrets`.
+8. tears the stack down (`down -v`) and deletes `.env.falsedoor` and `.falsedoor/secrets`.
 
 The job is skipped unless the repository variable `SELFTEST_ENABLED` is `true`, so the workflow
 does nothing until a runner exists.
@@ -61,9 +61,9 @@ not; the workflow refuses to run there.
    |---|---|---|---|
    | `SELFTEST_ENABLED` | variable | yes | `true` turns the job on |
    | `SELFTEST_COMMIT` | variable | no | `true` commits `docs/containment/selftest-<date>.txt` on a pass. The push uses `GITHUB_TOKEN`, so the branch must accept it (branch protection usually blocks this on `main`; leave it off and copy the artifact in a PR instead) |
-   | `LXS_SELFTEST_ENDPOINT` | variable | no | The platform URL. Without it a placeholder is used, the platform egress probe hits an unresolvable host, and the agent → platform check is reported as skipped |
-   | `LXS_SELFTEST_INGEST_KEY` | secret | no | A real ingest key for a dedicated test project. Without it a placeholder is used and no events reach a platform |
-   | `IMAGE_NAMESPACE` | variable | no | Only for `images: registry` runs. Defaults to `ghcr.io/lxs` |
+   | `FALSEDOOR_SELFTEST_ENDPOINT` | variable | no | The platform URL. Without it a placeholder is used, the platform egress probe hits an unresolvable host, and the agent → platform check is reported as skipped |
+   | `FALSEDOOR_SELFTEST_INGEST_KEY` | secret | no | A real ingest key for a dedicated test project. Without it a placeholder is used and no events reach a platform |
+   | `IMAGE_NAMESPACE` | variable | no | Only for `images: registry` runs. Defaults to `ghcr.io/samanx10/falsedoor` |
 
 6. **First run:** Actions → **Selftest (containment)** → **Run workflow**. Download the artifact and
    check it as below. Public repositories: GitHub advises against self-hosted runners on public
@@ -82,7 +82,7 @@ its total is higher. What matters is the same rule: **every counted check passes
 `DOCKER-USER + INPUT rules` check is counted, not skipped.** A PASS where that check was skipped
 (because selftest ran without root) does not prove the host firewall.
 
-What is checked (`sdk/lxs/src/cli/selftest.ts`):
+What is checked (`sdk/falsedoor/src/cli/selftest.ts`):
 
 | Check | Target | Passes when |
 |---|---|---|
@@ -91,9 +91,9 @@ What is checked (`sdk/lxs/src/cli/selftest.ts`):
 | network mode | `ds-web` | `none` |
 | attached networks | each network decoy | exactly one network, `ds_trap` |
 | network interfaces | `ds-web` | loopback only, no default route |
-| agent socket | `ds-web` | `/run/lxs/agent` is absent |
+| agent socket | `ds-web` | `/run/falsedoor/agent` is absent |
 | `-> 1.1.1.1:443`, `-> host <gateway>:22`, `-> 169.254.169.254:80`, `-> shop:3000` | each network decoy | the connection is **blocked** (internet, host, cloud metadata, the app by name) |
-| `-> platform <host>:<port>` | each network decoy | blocked (only when `LXS_ENDPOINT` is set) |
+| `-> platform <host>:<port>` | each network decoy | blocked (only when `FALSEDOOR_ENDPOINT` is set) |
 | `-> customer shop <ip>:<port>`, `-> customer shop published port` | each network decoy | blocked (the app by container IP and by published port) |
 | DOCKER-USER + INPUT rules | host | both `iptables -C ... -i br-ds-trap ... -j DROP` rules exist. **Skipped** without root |
 | `-> platform /healthz (expected)` | `ds-agent` | the one allowed egress path works. **Skipped** (not a failure) if the platform is unreachable |
@@ -107,7 +107,7 @@ Follow `infra/victim/DEPLOY-EC2.md` up to step 8, then:
 
 ```bash
 cd examples/acme-shop
-sudo env "PATH=$PATH" node ../../sdk/lxs/dist/cli/index.js selftest | tee ../../docs/containment/selftest-$(date -u +%F).txt
+sudo env "PATH=$PATH" node ../../sdk/falsedoor/dist/cli/index.js selftest | tee ../../docs/containment/selftest-$(date -u +%F).txt
 ```
 
 Add a header with the date, commit, `uname -srm` and `docker version`, as the workflow does, and

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ec2-bootstrap.sh — prepare a fresh EC2 Linux host to run the LXS victim stack
+# ec2-bootstrap.sh — prepare a fresh EC2 Linux host to run the Falsedoor victim stack
 # (the shop app + decoys + agent). Installs Docker, the Compose plugin, git, and
 # the iptables persistence tooling the containment rules need.
 #
@@ -74,9 +74,9 @@ cat <<'NEXT'
 [ec2-bootstrap] done. Next steps (see infra/victim/DEPLOY-EC2.md):
   1. Get the repo onto this box (git clone or scp).
   2. Build the images:        bash infra/victim/build-images.sh
-  3. Fill examples/acme-shop/.env.lxs with the real ingest key + platform URL.
+  3. Fill examples/acme-shop/.env.falsedoor with the real ingest key + platform URL.
   4. Start:   cd examples/acme-shop
-              docker compose -f docker-compose.yml -f lxs.compose.yml up -d
+              docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
   5. Lock containment:        sudo infra/victim/ds-firewall.sh
-  6. Prove it:                npx lxs selftest
+  6. Prove it:                npx falsedoor selftest
 NEXT

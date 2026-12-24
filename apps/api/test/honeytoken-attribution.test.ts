@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import {
   baseTokenId,
   isMintId,
@@ -112,12 +112,12 @@ describe('opt-in detection threshold jitter in the worker', () => {
   it('adds nothing to the context without a seed (golden tests and the demo)', async () => {
     const det = await loadDetection();
     assert.deepEqual(detectionThresholds(det, 'p1', {}), {});
-    assert.deepEqual(detectionThresholds(det, 'p1', { LXS_DETECTION_JITTER_SEED: '  ' }), {});
+    assert.deepEqual(detectionThresholds(det, 'p1', { FALSEDOOR_DETECTION_JITTER_SEED: '  ' }), {});
   });
 
   it('derives per-project thresholds from the deployment seed', async () => {
     const det = await loadDetection();
-    const env = { LXS_DETECTION_JITTER_SEED: 'prod-eu-1' };
+    const env = { FALSEDOOR_DETECTION_JITTER_SEED: 'prod-eu-1' };
     const a = detectionThresholds(det, 'p1', env).thresholds;
     const b = detectionThresholds(det, 'p2', env).thresholds;
     assert.ok(a && b);

@@ -19,7 +19,8 @@ export interface Keyring {
 }
 
 export function encryptionKeyFrom(value: string): Buffer {
-  if (value === DEV_ENCRYPTION_KEY) return createHash('sha256').update(`lxs-dev:${value}`).digest();
+  if (value === DEV_ENCRYPTION_KEY)
+    return createHash('sha256').update(`falsedoor-dev:${value}`).digest();
   const k = decodeKey32(value);
   if (!k) throw new Error('ENCRYPTION_KEY must decode to exactly 32 bytes');
   return k;

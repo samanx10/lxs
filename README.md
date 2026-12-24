@@ -1,4 +1,9 @@
-# LXS
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/falsedoor-logo-dark.svg">
+  <img src="docs/brand/falsedoor-logo-light.svg" alt="Falsedoor" height="48">
+</picture>
+
+# Falsedoor: honeypots as code
 
 **Honeypots-as-code for developers, plus a SOC dashboard that turns decoy hits into explained, actionable attack chains.**
 
@@ -8,11 +13,11 @@ Hackathon: D3COY · PS04 — Deception-Driven Threat Detection and Response.
 
 ## What it is
 
-A honeypot has no legitimate users, so *any* interaction with it is a near-zero-false-positive signal. LXS gives a developer that signal with one package and one command, and gives an analyst the resulting attack chain already correlated, scored, mapped to MITRE ATT&CK, and explained in plain English.
+A honeypot has no legitimate users, so *any* interaction with it is a near-zero-false-positive signal. Falsedoor gives a developer that signal with one package and one command, and gives an analyst the resulting attack chain already correlated, scored, mapped to MITRE ATT&CK, and explained in plain English.
 
 Three pieces, and only three:
 
-1. **The SDK** — `sdk/lxs`, [installed from this repo](#adding-lxs-to-your-own-app). Declare decoys in `decoy.config.ts`; `npx lxs build` compiles them into `lxs.compose.yml`. Middleware routes decoy paths to an isolated container and enforces blocks inside the real app.
+1. **The SDK** — `sdk/falsedoor`, [installed from this repo](#adding-falsedoor-to-your-own-app). Declare decoys in `decoy.config.ts`; `npx falsedoor build` compiles them into `falsedoor.compose.yml`. Middleware routes decoy paths to an isolated container and enforces blocks inside the real app.
 2. **The sensor stack** — generated containers that run beside the app: four decoy types (web, SSH via Cowrie, PostgreSQL and Redis) plus an agent that ships events with a Bearer key. The agent is the only component holding a platform credential; the platform never dials in.
 3. **The platform** — a Fastify API (ingest, detection, incidents, response), PostgreSQL, and a React dashboard fed by Server-Sent Events.
 
@@ -94,7 +99,7 @@ pnpm db:seed
 The seed prints what you need:
 
 ```
-login      : demo@lxs.dev / demo1234
+login      : demo@falsedoor.example / demo1234
 project    : acme-shop (<uuid>)
 ingest key : ds_dev_0000000000000000000000000000000000000000   <- DEV ONLY
 ```
@@ -111,7 +116,7 @@ pnpm dev:all                  # the same, plus the attacker console
 Or separately:
 
 ```bash
-pnpm --filter @lxs/api dev                       # :8080
+pnpm --filter @falsedoor/api dev                       # :8080
 cd apps/dashboard && npm install && npm run dev  # :3000
 ```
 
@@ -124,24 +129,24 @@ cd apps/dashboard && npm install && npm run dev  # :3000
 | PostgreSQL | `postgres` | `decoy-postgres` | `ds-<id>` on the `ds_trap` bridge |
 | Redis | `redis` | `decoy-redis` | `ds-<id>` on the `ds_trap` bridge |
 
-The generated `lxs.compose.yml` uses `ghcr.io/lxs/{agent,decoy-web,cowrie-personas,decoy-redis,decoy-postgres}:<sdk version>`.
+The generated `falsedoor.compose.yml` uses `ghcr.io/samanx10/falsedoor/{agent,decoy-web,cowrie-personas,decoy-redis,decoy-postgres}:<sdk version>`.
 **These images are not published yet.** Once a release is tagged, `.github/workflows/release-images.yml` publishes them
 (signed, `linux/amd64` and `linux/arm64`) and `docker compose` pulls them. Until then, build them locally with the
 exact tags compose expects:
 
 ```bash
-bash infra/victim/build-images.sh   # all five images, tagged ghcr.io/lxs/*:0.1.0, plus the shop
+bash infra/victim/build-images.sh   # all five images, tagged ghcr.io/samanx10/falsedoor/*:0.1.0, plus the shop
 ```
 
-Or point compose at your own builds or digests with `LXS_AGENT_IMAGE`, `LXS_WEB_IMAGE`, `LXS_COWRIE_IMAGE`,
-`LXS_REDIS_IMAGE` and `LXS_POSTGRES_IMAGE`. Then:
+Or point compose at your own builds or digests with `FALSEDOOR_AGENT_IMAGE`, `FALSEDOOR_WEB_IMAGE`, `FALSEDOOR_COWRIE_IMAGE`,
+`FALSEDOOR_REDIS_IMAGE` and `FALSEDOOR_POSTGRES_IMAGE`. Then:
 
 ```bash
 cd examples/acme-shop
-cp .env.lxs.example .env.lxs        # paste the ingest key from the seed
-npx lxs build                       # config -> lxs.compose.yml + .lxs/
-docker compose -f docker-compose.yml -f lxs.compose.yml up -d
-npx lxs selftest                    # prove the decoys are sealed
+cp .env.falsedoor.example .env.falsedoor        # paste the ingest key from the seed
+npx falsedoor build                       # config -> falsedoor.compose.yml + .falsedoor/
+docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
+npx falsedoor selftest                    # prove the decoys are sealed
 ```
 
 ### 5. Attacker console
@@ -164,23 +169,23 @@ pnpm demo:simulate honeytoken
 
 ---
 
-## Adding LXS to your own app
+## Adding Falsedoor to your own app
 
-> Install the SDK from this repo. It is not on npm yet, and the npm package named `lxs` is an
-> unrelated project, so `npm i lxs` (or `npx lxs` without the local install) fetches someone else's code.
+> Install the SDK from this repo. It is not on npm yet, so `npm i falsedoor` (or
+> `npx falsedoor` without the local install) will not find it.
 
 ```bash
-git clone https://github.com/samanx10/lxs && cd lxs
-pnpm install && pnpm --filter lxs build
-(cd sdk/lxs && pnpm pack)                 # writes sdk/lxs/lxs-0.1.0.tgz
+git clone https://github.com/samanx10/falsedoor && cd falsedoor
+pnpm install && pnpm --filter falsedoor build
+(cd sdk/falsedoor && pnpm pack)                 # writes sdk/falsedoor/falsedoor-0.1.0.tgz
 cd /path/to/your-app
-npm i /path/to/lxs/sdk/lxs/lxs-0.1.0.tgz  # npx lxs now runs this copy
+npm i /path/to/falsedoor/sdk/falsedoor/falsedoor-0.1.0.tgz  # npx falsedoor now runs this copy
 
-npx lxs init --service <your-compose-service-name>
-# edit decoy.config.ts, paste your ingest key into .env.lxs
-npx lxs build
-docker compose -f docker-compose.yml -f lxs.compose.yml up -d
-npx lxs selftest
+npx falsedoor init --service <your-compose-service-name>
+# edit decoy.config.ts, paste your ingest key into .env.falsedoor
+npx falsedoor build
+docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
+npx falsedoor selftest
 ```
 
 Wire the middleware **first**, before your own routes:
@@ -198,12 +203,12 @@ app.use(decoys.express());   // first
 
 ### Go apps
 
-The Go SDK (`sdk/go`) reads the same `lxs.yaml` and mounts in `net/http`, chi, gin or echo. It passes
-the same conformance vectors as the Node middleware. Generate the sidecars with `npx lxs build` as
+The Go SDK (`sdk/go`) reads the same `falsedoor.yaml` and mounts in `net/http`, chi, gin or echo. It passes
+the same conformance vectors as the Node middleware. Generate the sidecars with `npx falsedoor build` as
 above, then:
 
 ```go
-m, err := lxsyaml.New("lxs.yaml") // github.com/samanx10/lxs/sdk/go/lxsyaml
+m, err := falsedooryaml.New("falsedoor.yaml") // github.com/samanx10/falsedoor/sdk/go/falsedooryaml
 if err != nil {
 	log.Fatal(err)
 }
@@ -239,7 +244,7 @@ The detection engine's golden tests lock the demo's numbers. If you change a rul
 | `apps/agent` | `ds-agent` — tailer, shipper, policy poller. Holds the only credential. |
 | `apps/decoy-web` | `ds-web` — decoy templates on a Unix socket, no network at all. |
 | `apps/simulator` | Synthetic attack traffic for tests, CI and Docker-less demos. |
-| `sdk/lxs` | The public npm package. |
+| `sdk/falsedoor` | The public npm package. |
 | `examples/acme-shop` | The demo customer app. |
 | `attacker-demo` | The judge-facing attacker console (standalone). |
 | `infra`, `images`, `data` | Compose files, Dockerfiles, wordlists, personas, seeded telemetry. |
@@ -276,11 +281,33 @@ The decoys are sensors, never a pivot:
 - Attacker input is logged as data and never executed, interpolated, or rendered unescaped.
 - The LLM only explains. It never scores and never acts.
 
-`npx lxs selftest` probes each decoy from the inside and, with `--report`, posts the result to the dashboard's Containment panel.
+`npx falsedoor selftest` probes each decoy from the inside and, with `--report`, posts the result to the dashboard's Containment panel.
 
 Containment is verified by `selftest` on Linux; see [`docs/containment`](docs/containment/README.md). No Linux run has been recorded yet, so treat the claim as unproven until a dated result appears there.
 
 > **Docker Desktop (macOS/Windows) runs containers inside a VM where the host firewall rules cannot be applied.** Development there is fine; the containment *claim* is not. `selftest` reports this honestly rather than passing.
+
+---
+
+## FAQ
+
+**What is Falsedoor?**
+A deception tool for web applications. You declare decoys in a config file, it runs them next to your real app, and it
+turns every interaction with them into a scored, explained incident.
+
+**What does honeypots-as-code mean?**
+The decoys live in a config file in your repository. You review, version and deploy them like the rest of your app,
+instead of setting up honeypot servers by hand.
+
+**How is it different from a web application firewall (WAF)?**
+A WAF inspects traffic to your real app and has to guess which requests are hostile. A decoy has no legitimate users, so
+any interaction with it is a strong signal. Falsedoor works alongside a WAF and does not replace one.
+
+**Which frameworks does it support?**
+Express and Fastify on Node.js 22+, and `net/http`, chi, gin and echo in Go.
+
+**Does AI decide how serious an incident is?**
+No. Fixed rules do the scoring and every point is listed. An optional language model only writes the summary.
 
 ---
 

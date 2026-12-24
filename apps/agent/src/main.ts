@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { AGENT_VERSION, type AgentConfig, loadConfig, stableHostname } from './config.js';
 import { createLocalApi } from './local-api.js';
 import { loadMintKeys, MintRegistry } from './mint.js';

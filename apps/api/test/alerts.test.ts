@@ -159,7 +159,7 @@ describe('postJson / sendToChannel', () => {
     assert.equal(hit.method, 'POST');
     assert.equal(hit.headers['content-type'], 'application/json');
     assert.equal(hit.body, JSON.stringify(payload));
-    const sig = String(hit.headers['x-lxs-signature']);
+    const sig = String(hit.headers['x-falsedoor-signature']);
     const t = Math.floor(now.getTime() / 1000);
     assert.match(sig, /^t=\d+,v1=[0-9a-f]{64}$/);
     assert.equal(sig, signatureHeader(secret, hit.body, t));
@@ -177,7 +177,7 @@ describe('postJson / sendToChannel', () => {
       { allowPrivate: true },
     );
     assert.equal(r.delivered, true);
-    assert.equal(hits[0]!.headers['x-lxs-signature'], undefined);
+    assert.equal(hits[0]!.headers['x-falsedoor-signature'], undefined);
   });
 
   test('reports non-2xx as a failure with the status', async () => {
@@ -411,10 +411,12 @@ describe('formatters', () => {
   };
 
   test('Slack blocks carry severity, IP, score, kill chain and the incident link', () => {
-    const s = formatSlack(i, 'https://app.lxs.dev/');
+    const s = formatSlack(i, 'https://app.falsedoor.example/');
     const json = JSON.stringify(s);
     assert.match(String(s.text), /\[Critical\] #42/);
-    assert.ok(json.includes('https://app.lxs.dev/incidents/0b4a7f2e-0000-4000-8000-000000000001'));
+    assert.ok(
+      json.includes('https://app.falsedoor.example/incidents/0b4a7f2e-0000-4000-8000-000000000001'),
+    );
     assert.ok(json.includes('203.0.113.9'));
     assert.ok(json.includes('*Score*\\n91'));
     assert.ok(json.includes('recon → credential_access → exfiltration (2 techniques)'));

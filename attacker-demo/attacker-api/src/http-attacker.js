@@ -10,7 +10,7 @@ const SIM_IP = process.env.SIM_IP || '';
 function looksBlocked(status, bodyText) {
   if (status === 403) return true;
   if (!bodyText) return false;
-  return /blocked by lxs|forbidden/i.test(bodyText);
+  return /blocked by falsedoor|forbidden/i.test(bodyText);
 }
 
 function looksLikeDecoy(headers, bodyText) {
@@ -55,7 +55,7 @@ export async function sendHttp({ method = 'GET', path = '/', headers = {}, body,
   }
 
   const reqHeaders = {
-    'user-agent': headers['User-Agent'] || headers['user-agent'] || 'LXS-AttackerDemo/1.0',
+    'user-agent': headers['User-Agent'] || headers['user-agent'] || 'Falsedoor-AttackerDemo/1.0',
     ...headers,
   };
   const sim = simIp || SIM_IP;
@@ -88,7 +88,7 @@ export async function sendHttp({ method = 'GET', path = '/', headers = {}, body,
       isDecoy,
       headers: resHeaders,
       body: bodyText.slice(0, 2000),
-      note: blocked ? 'You have been blocked by LXS' : undefined,
+      note: blocked ? 'You have been blocked by Falsedoor' : undefined,
     };
   } catch (err) {
     // Connection refused / reset — after a dashboard block this is the other
@@ -102,7 +102,7 @@ export async function sendHttp({ method = 'GET', path = '/', headers = {}, body,
       isDecoy: false,
       body: '',
       note: refused
-        ? 'Connection refused — You have been blocked by LXS'
+        ? 'Connection refused — You have been blocked by Falsedoor'
         : `request failed: ${err.message}`,
       error: err.message,
     };

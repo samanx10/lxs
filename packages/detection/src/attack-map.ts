@@ -1,4 +1,4 @@
-import type { Technique } from '@lxs/schema';
+import type { Technique } from '@falsedoor/schema';
 
 /**
  * MITRE ATT&CK techniques referenced by the R01-R19 rule table (BREAKDOWN 7.6).

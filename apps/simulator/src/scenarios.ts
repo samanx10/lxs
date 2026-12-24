@@ -1,4 +1,4 @@
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 
 /**
  * Synthetic attack scenarios. Pure (no clock, no randomness, no I/O): the caller supplies the

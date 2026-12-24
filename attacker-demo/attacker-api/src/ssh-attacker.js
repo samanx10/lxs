@@ -45,7 +45,7 @@ function connectClient({ username, password, simIp }) {
         password,
         readyTimeout: 8000,
         // Documented demo-only marker (attacker.md §8 option 2). The
-        // honeypot only honours this when LXS_DEV_TRUST_SIM_HEADER=1.
+        // honeypot only honours this when FALSEDOOR_DEV_TRUST_SIM_HEADER=1.
         algorithms: undefined,
         debug: undefined,
         // ssh2 has no native "extra header" concept; the sim-IP label is
@@ -116,7 +116,7 @@ export async function sshAction({ action, username, password, cmd, sessionId, si
         refused,
         sessionId: sessionId || null,
         output: refused
-          ? 'Connection refused — You have been blocked by LXS'
+          ? 'Connection refused — You have been blocked by Falsedoor'
           : `auth failed: ${err.message}`,
         action,
         error: err.message,

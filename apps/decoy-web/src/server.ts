@@ -182,7 +182,7 @@ function pageHeaders(skin: tpl.Skin, bait: BaitValues, now: number): Record<stri
 
 type BaitTemplate = NonNullable<WebDecoyConfig['template']>;
 
-/** Directory the template's second-order assets hang off (mirrors sdk/lxs/src/bait-assets.ts). */
+/** Directory the template's second-order assets hang off (mirrors sdk/falsedoor/src/bait-assets.ts). */
 function assetBase(template: BaitTemplate, mount: string): string {
   const dir = mount.slice(0, mount.lastIndexOf('/'));
   if (template === 'phpmyadmin') return mount.endsWith('.php') ? dir : mount;
@@ -533,7 +533,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     const assetsBase = assetBase(template, decoy.mount);
 
     if (path !== decoy.mount) {
-      // A second-order path (sdk/lxs/src/bait-assets.ts). Read-only apart from xmlrpc.php.
+      // A second-order path (sdk/falsedoor/src/bait-assets.ts). Read-only apart from xmlrpc.php.
       const rel = path.slice(assetsBase.length);
       const isXmlRpc = template === 'wp-login' && rel === '/xmlrpc.php';
       if (method !== 'GET' && method !== 'HEAD' && !isXmlRpc) {

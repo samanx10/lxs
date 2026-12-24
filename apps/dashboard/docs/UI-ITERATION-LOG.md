@@ -14,7 +14,7 @@ Branch: `ui`. Backlog: `IMPR.md` (brutal UI/UX review). Each module runs the loo
 
 Test harness (local only, never committed): the dashboard runs standalone against a
 scratchpad mock backend (`mock-api.mjs`) that serves `lib/mock.js` on the real `/v1`
-routes, with `apps/dashboard/.env.local` pointing `LXS_API_URL` at it. This mirrors the
+routes, with `apps/dashboard/.env.local` pointing `FALSEDOOR_API_URL` at it. This mirrors the
 platform API (clean 200s, no demo banner) so the UI can be judged exactly as shipped.
 
 ---
@@ -57,7 +57,7 @@ judge reads green as "contained" when nothing has been verified.
 `bad` (red). Add a `warn` tone from the existing `--drift` amber token and apply it to the
 NOT RUN branch. PASS stays green, FAIL stays red.
 
-**Code.** `app/lxs.css` — `.ds-proof[data-tone="warn"]` + its `.vb-ico`. `decoys/page.js`
+**Code.** `app/falsedoor.css` — `.ds-proof[data-tone="warn"]` + its `.vb-ico`. `decoys/page.js`
 — NOT RUN branch gets `data-tone="warn"`.
 
 **Test.** PASS state still green (no regression). Forced the NOT RUN element's tone via
@@ -108,7 +108,7 @@ ledger footnote, only when a detection is scored past the cap.
 
 **Code.** `app/incidents/[id]/page.js` — new `IncidentActions`; sticky instance after the
 header; `AiBand` trimmed to summary-only (dropped the moved props and a stray `busy`
-reference on the narrate button); asterisk footnote. `app/lxs.css` — `.incident-actions`
+reference on the narrate button); asterisk footnote. `app/falsedoor.css` — `.incident-actions`
 sticky styling with a blurred card background and a mobile `top` override.
 
 **Test.** Bar sits above the fold and stays pinned while the timeline/ledger scroll under
@@ -135,7 +135,7 @@ dark text stays readable on even the hottest cell, a brighter dark ramp (82%) so
 cells flip cleanly to near-black. Drop the forced white — dark text reads across the light
 ramp.
 
-**Code.** `app/attack/page.js` — `heat > 0.45` → `0.62`. `app/lxs.css` — `.cell` light ramp
+**Code.** `app/attack/page.js` — `heat > 0.45` → `0.62`. `app/falsedoor.css` — `.cell` light ramp
 58%, `.dark .cell` ramp 82%, `.cell.is-hot` keeps dark text (border only), `.dark .cell.is-hot`
 near-black.
 
@@ -253,7 +253,7 @@ components already carry labels/tooltips/aria.)
 **Judge (plan).** Turn the critical and high counts into links to `/incidents?tab=targeted` (the
 actionable queue), with a hover affordance; leave noise (not queued) as text.
 
-**Code.** `components/Shell.jsx` — crit/high wrapped in `Link` with titles. `app/lxs.css` —
+**Code.** `components/Shell.jsx` — crit/high wrapped in `Link` with titles. `app/falsedoor.css` —
 `.sev-summary a` hover style.
 
 **Test.** Clicking "1 critical" from the overview navigated to `/incidents?tab=targeted` with the

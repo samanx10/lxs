@@ -1,4 +1,4 @@
-import type { DecoyEvent, Detection } from '@lxs/schema';
+import type { DecoyEvent, Detection } from '@falsedoor/schema';
 import { and, asc, desc, sql as dsql, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { aiSummaries, attackers, detections, events, incidents, projects } from '../db/schema.js';

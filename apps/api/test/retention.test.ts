@@ -491,7 +491,10 @@ describe('retention routes and the weekly digest job', () => {
     const res = await req('POST', `/v1/projects/${w.a.project}/digest/preview`, analyst, {});
     assert.equal(res.statusCode, 200, res.body);
     const b = res.json();
-    assert.match(b.subject, /LXS weekly digest for Project a: 37 attackers, 1 critical incident/);
+    assert.match(
+      b.subject,
+      /Falsedoor weekly digest for Project a: 37 attackers, 1 critical incident/,
+    );
     assert.match(b.text, /Noise you did not have to read: 1,204 events/);
     assert.match(b.html, /<!doctype html>/);
     assert.equal(b.digest.current.attackers.total, 37);

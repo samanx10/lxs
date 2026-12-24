@@ -1,9 +1,9 @@
-module github.com/samanx10/lxs/sdk/go/echo
+module github.com/samanx10/falsedoor/sdk/go/echo
 
 go 1.26.0
 
 require (
-	github.com/samanx10/lxs/sdk/go v0.0.0
+	github.com/samanx10/falsedoor/sdk/go v0.0.0
 	github.com/labstack/echo/v4 v4.16.6
 )
 
@@ -19,4 +19,4 @@ require (
 	golang.org/x/text v0.42.0 // indirect
 )
 
-replace github.com/samanx10/lxs/sdk/go => ../
+replace github.com/samanx10/falsedoor/sdk/go => ../

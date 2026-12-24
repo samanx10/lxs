@@ -134,7 +134,7 @@ Everything else is cosmetic. These three carry the demo:
 
 2. **"Real asset touched" must stand out** in the run output — bold it, colour it amber/red — because that line is the exact moment the dashboard flips to Critical. The presenter points at both screens at once.
 
-3. **"Blocked" / "Refused" must be unmissable.** When `blocked:true` or `refused:true` comes back, render a large red banner ("⛔ BLOCKED BY LXS" / "⛔ CONNECTION REFUSED"). This is the payoff of the response beat: analyst clicks Block on the dashboard → presenter clicks Send here → big red banner. If it's subtle, the moment is lost.
+3. **"Blocked" / "Refused" must be unmissable.** When `blocked:true` or `refused:true` comes back, render a large red banner ("⛔ BLOCKED BY Falsedoor" / "⛔ CONNECTION REFUSED"). This is the payoff of the response beat: analyst clicks Block on the dashboard → presenter clicks Send here → big red banner. If it's subtle, the moment is lost.
 
 ---
 

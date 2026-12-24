@@ -1,7 +1,7 @@
 /**
  * Project export (H5). One job writes a bundle of everything a project holds, minus secrets:
  *
- *   lxs-export-<slug>-<date>.tar
+ *   falsedoor-export-<slug>-<date>.tar
  *     manifest.json            format, project, per-table row counts and sha256, exclusions
  *     tables/<table>.ndjson.gz one JSON object per line, gzip
  *
@@ -127,8 +127,8 @@ export function tarHeader(name: string, size: number, mtime = new Date()): Buffe
   put('0', 156, 1); // regular file
   put('ustar\0', 257, 6);
   put('00', 263, 2);
-  put('lxs', 265, 32);
-  put('lxs', 297, 32);
+  put('falsedoor', 265, 32);
+  put('falsedoor', 297, 32);
   let sum = 0;
   for (const b of h) sum += b;
   put(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 8);
@@ -370,7 +370,7 @@ export async function exportProject(exportId: string, deps: ExportDeps = {}): Pr
     }
     const createdAt = now();
     const manifest = {
-      format: 'lxs-project-export',
+      format: 'falsedoor-project-export',
       version: 1,
       export_id: exportId,
       created_at: createdAt.toISOString(),

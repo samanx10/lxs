@@ -334,7 +334,7 @@ export interface DigestLinks {
 export function digestSubject(d: Digest): string {
   const c = d.current;
   const crit = c.incidents.critical ? `, ${plural(c.incidents.critical, 'critical incident')}` : '';
-  return `LXS weekly digest for ${d.project.name}: ${plural(c.attackers.total, 'attacker')}${crit} (${d.week})`;
+  return `Falsedoor weekly digest for ${d.project.name}: ${plural(c.attackers.total, 'attacker')}${crit} (${d.week})`;
 }
 
 /** The digest as plain lines (shared by the text email and the Slack fallback). */
@@ -366,7 +366,7 @@ const pctOf = (part: number, whole: number) =>
 
 export function renderDigestText(d: Digest, links: DigestLinks): string {
   const out = [
-    `LXS weekly digest: ${d.project.name}`,
+    `Falsedoor weekly digest: ${d.project.name}`,
     `Week ${d.week}, ${periodText(d)}`,
     '',
     ...(isQuiet(d)
@@ -377,7 +377,7 @@ export function renderDigestText(d: Digest, links: DigestLinks): string {
     `Open the dashboard: ${links.dashboard}`,
     'Sample data and test hits are not counted.',
   ];
-  if (links.unsubscribe) out.push('', `Stop these emails: ${links.unsubscribe}`, '— LXS');
+  if (links.unsubscribe) out.push('', `Stop these emails: ${links.unsubscribe}`, '— Falsedoor');
   return out.join('\n');
 }
 
@@ -418,7 +418,7 @@ export function renderDigestHtml(d: Digest, links: DigestLinks): string {
 <html><body style="margin:0;padding:24px;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e4e4e7;border-radius:8px">
 <tr><td style="padding:24px">
-<p style="margin:0;font-size:12px;color:#71717a">LXS weekly digest · ${esc(d.week)} · ${esc(periodText(d))}</p>
+<p style="margin:0;font-size:12px;color:#71717a">Falsedoor weekly digest · ${esc(d.week)} · ${esc(periodText(d))}</p>
 <h1 style="margin:4px 0 16px;font-size:20px;font-weight:600;color:#18181b">${esc(d.project.name)}</h1>
 ${quiet}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">

@@ -1,5 +1,5 @@
-// Demo dataset for the LXS dashboard. Shapes match packages/schema/src/api.ts.
-// Read-only: lib/core.js uses it during an API outage, and only under LXS_ALLOW_MOCK=1.
+// Demo dataset for the Falsedoor dashboard. Shapes match packages/schema/src/api.ts.
+// Read-only: lib/core.js uses it during an API outage, and only under FALSEDOOR_ALLOW_MOCK=1.
 // There are deliberately no mutations here. A mock block would report success for nothing.
 
 const NOW = Date.now();
@@ -1545,7 +1545,7 @@ db.containment = {
   passed: 10,
   total: 10,
   status: "pass",
-  command: "npx lxs selftest --project acme-shop --report",
+  command: "npx falsedoor selftest --project acme-shop --report",
   containers: db.decoys.map((d) => ({
     decoy_id: d.id,
     container: `ds-${d.id}`,
@@ -1766,7 +1766,7 @@ db.settings = {
       id: "ch_2",
       type: "webhook",
       label: "PagerDuty bridge",
-      target: "https://events.example.com/lxs/•••",
+      target: "https://events.example.com/falsedoor/•••",
       status: "ok",
       min_severity: "critical",
     },

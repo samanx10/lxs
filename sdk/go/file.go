@@ -1,4 +1,4 @@
-package lxs
+package falsedoor
 
 import (
 	"fmt"
@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-const fileHint = "See sdk/lxs/schema/lxs.schema.json (add `# yaml-language-server: $schema=...` for editor checks)."
+const fileHint = "See sdk/falsedoor/schema/falsedoor.schema.json (add `# yaml-language-server: $schema=...` for editor checks)."
 
 var (
 	serviceRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
@@ -112,11 +112,11 @@ func join(path, key string) string {
 	return path + "." + key
 }
 
-// ConfigFromMap converts a decoded lxs.yaml document (maps, slices, strings, numbers, booleans, as
+// ConfigFromMap converts a decoded falsedoor.yaml document (maps, slices, strings, numbers, booleans, as
 // produced by a YAML or JSON decoder) into a Config. It checks the document's shape the way the Node
-// SDK's lxs.yaml loader does (unknown keys, wrong types, mode/trustProxy/allowlist rules) and
+// SDK's falsedoor.yaml loader does (unknown keys, wrong types, mode/trustProxy/allowlist rules) and
 // reports problems as E_CONFIG_INVALID; New then runs the remaining checks. name is used in
-// messages (e.g. "lxs.yaml").
+// messages (e.g. "falsedoor.yaml").
 func ConfigFromMap(doc map[string]any, name string) (Config, error) {
 	var cfg Config
 	c := &fileChecker{}

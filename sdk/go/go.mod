@@ -1,4 +1,4 @@
-module github.com/samanx10/lxs/sdk/go
+module github.com/samanx10/falsedoor/sdk/go
 
 go 1.25
 

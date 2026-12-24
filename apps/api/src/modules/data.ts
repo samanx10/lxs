@@ -256,7 +256,7 @@ export async function dataRoutes(app: FastifyInstance): Promise<void> {
       req,
     });
     const day = (e.completedAt ?? e.createdAt).toISOString().slice(0, 10);
-    const name = `lxs-export-${project.slug.replace(/[^a-z0-9-]/gi, '')}-${day}.tar`;
+    const name = `falsedoor-export-${project.slug.replace(/[^a-z0-9-]/gi, '')}-${day}.tar`;
     void reply
       .header('content-disposition', `attachment; filename="${name}"`)
       .header('cache-control', 'no-store')

@@ -14,7 +14,7 @@ agree a disclosure date with you once a fix is available. We credit reporters wh
 
 ## Scope
 
-In scope: this repository and the hosted LXS service. Of special interest: cross-tenant
+In scope: this repository and the hosted Falsedoor service. Of special interest: cross-tenant
 access, ingest-key or session bypass, decoy containment escapes, and exposure of captured
 credentials or alert secrets.
 
@@ -29,4 +29,4 @@ disruption, and does not touch other customers' data will not be pursued by us.
 
 ## Data handling
 
-What LXS stores and for how long: [docs/DATA-HANDLING.md](docs/DATA-HANDLING.md).
+What Falsedoor stores and for how long: [docs/DATA-HANDLING.md](docs/DATA-HANDLING.md).

@@ -4,11 +4,11 @@ RUN corepack enable
 WORKDIR /repo
 COPY pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY pnpm-lock.yaml* ./
-COPY sdk/lxs sdk/lxs
+COPY sdk/falsedoor sdk/falsedoor
 COPY examples/acme-shop examples/acme-shop
 RUN pnpm install --no-frozen-lockfile --filter acme-shop... \
- && pnpm install --no-frozen-lockfile --filter ./sdk/lxs \
- && pnpm --filter ./sdk/lxs build
+ && pnpm install --no-frozen-lockfile --filter ./sdk/falsedoor \
+ && pnpm --filter ./sdk/falsedoor build
 
 FROM node:22-alpine
 WORKDIR /repo

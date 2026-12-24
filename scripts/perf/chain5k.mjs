@@ -5,9 +5,9 @@
 //   node scripts/perf/chain5k.mjs --project <id> [--db postgres://...] [options]
 //
 // Options (env in brackets):
-//   --api       [LXS_API_URL]   default http://localhost:8080
-//   --key       [LXS_KEY]       ingest key, default the seeded dev key
-//   --project   [LXS_PROJECT]   project id (required; only used to scope the measurements)
+//   --api       [FALSEDOOR_API_URL]   default http://localhost:8080
+//   --key       [FALSEDOOR_KEY]       ingest key, default the seeded dev key
+//   --project   [FALSEDOOR_PROJECT]   project id (required; only used to scope the measurements)
 //   --db        [DATABASE_URL]  Postgres of that API. Needed for the drain time and job stats
 //   --events    default 5000
 //   --batch     events per POST, default 50 (so 100 POSTs)
@@ -20,12 +20,12 @@ import { parseArgs } from 'node:util';
 
 const { values: a } = parseArgs({
   options: {
-    api: { type: 'string', default: process.env.LXS_API_URL ?? 'http://localhost:8080' },
+    api: { type: 'string', default: process.env.FALSEDOOR_API_URL ?? 'http://localhost:8080' },
     key: {
       type: 'string',
-      default: process.env.LXS_KEY ?? 'ds_dev_0000000000000000000000000000000000000000',
+      default: process.env.FALSEDOOR_KEY ?? 'ds_dev_0000000000000000000000000000000000000000',
     },
-    project: { type: 'string', default: process.env.LXS_PROJECT },
+    project: { type: 'string', default: process.env.FALSEDOOR_PROJECT },
     db: { type: 'string', default: process.env.DATABASE_URL },
     events: { type: 'string', default: '5000' },
     batch: { type: 'string', default: '50' },
@@ -99,10 +99,10 @@ async function scrape() {
   const pick = (re) => Number(re.exec(text)?.[1] ?? 0);
   return {
     jobs: pick(
-      /lxs_worker_job_duration_seconds_count\{queue="process-events",outcome="ok"\} (\S+)/,
+      /falsedoor_worker_job_duration_seconds_count\{queue="process-events",outcome="ok"\} (\S+)/,
     ),
     seconds: pick(
-      /lxs_worker_job_duration_seconds_sum\{queue="process-events",outcome="ok"\} (\S+)/,
+      /falsedoor_worker_job_duration_seconds_sum\{queue="process-events",outcome="ok"\} (\S+)/,
     ),
   };
 }

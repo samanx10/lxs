@@ -57,7 +57,7 @@ describe('emailed tokens', () => {
 describe('mailer', () => {
   it('console transport writes the whole message, link included', async () => {
     const lines: string[] = [];
-    const m = new ConsoleMailer('LXS <no-reply@lxs.dev>', (l) => lines.push(l));
+    const m = new ConsoleMailer('Falsedoor <no-reply@falsedoor.example>', (l) => lines.push(l));
     await m.send(verifyEmailMessage('a@b.co', 'http://app/verify-email?token=abc'));
     assert.match(lines.join('\n'), /To: {6}a@b\.co/);
     assert.match(lines.join('\n'), /http:\/\/app\/verify-email\?token=abc/);
@@ -65,7 +65,7 @@ describe('mailer', () => {
 
   it('resend transport posts to the Resend API with the key', async () => {
     let seen: { url: string; init: RequestInit } | null = null;
-    const m = new ResendMailer('re_test', 'LXS <x@y.z>', async (url, init) => {
+    const m = new ResendMailer('re_test', 'Falsedoor <x@y.z>', async (url, init) => {
       seen = { url, init };
       return new Response('{"id":"1"}', { status: 200 });
     });
@@ -102,8 +102,8 @@ describe('mailer', () => {
 
   it('builds absolute app links with encoded query values', () => {
     assert.equal(
-      appLink('/reset-password', { token: 'a.b+c' }, 'https://app.lxs.dev'),
-      'https://app.lxs.dev/reset-password?token=a.b%2Bc',
+      appLink('/reset-password', { token: 'a.b+c' }, 'https://app.falsedoor.example'),
+      'https://app.falsedoor.example/reset-password?token=a.b%2Bc',
     );
     assert.match(
       inviteMessage('a@b.co', 'l', { orgName: 'Acme', inviter: 'Sam', role: 'analyst' }).text,

@@ -1,13 +1,13 @@
 /**
  * First run (Phase 2, stream G): the onboarding test hit, sample data and the
- * read-only key check `lxs doctor` uses. DB-free: the real app on the FakeDb.
+ * read-only key check `falsedoor doctor` uses. DB-free: the real app on the FakeDb.
  */
 process.env.LOG_LEVEL = 'silent';
 
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { evaluateChain } from '@lxs/detection';
-import { DecoyEvent } from '@lxs/schema';
+import { evaluateChain } from '@falsedoor/detection';
+import { DecoyEvent } from '@falsedoor/schema';
 
 const { buildWorld, addMember, ORIGIN } = await import('./helpers/tenants.ts');
 const { buildSampleEvents, buildReplayEvents, FIRST_RUN_LIMIT, SAMPLE_SET, TEST_HIT_SCENARIO } =

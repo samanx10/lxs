@@ -6,11 +6,11 @@ dist/
 .env
 .env.*
 !.env.example
-!.env.lxs.example
-.lxs/
-!examples/acme-shop/.lxs/
-!examples/acme-shop/.lxs/postgres-*/
-!examples/acme-shop/.lxs/postgres-*/init.sql
+!.env.falsedoor.example
+.falsedoor/
+!examples/acme-shop/.falsedoor/
+!examples/acme-shop/.falsedoor/postgres-*/
+!examples/acme-shop/.falsedoor/postgres-*/init.sql
 coverage/
 *.log
 .DS_Store

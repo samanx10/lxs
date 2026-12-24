@@ -1,4 +1,4 @@
-package lxs
+package falsedoor
 
 import (
 	"crypto/rand"
@@ -70,7 +70,7 @@ func requestID() string {
 	return strconv.FormatInt(time.Now().UnixMilli(), 36) + hex.EncodeToString(b[:])
 }
 
-var errBodyTooLarge = errors.New("lxs: decoy request body over 64 KiB")
+var errBodyTooLarge = errors.New("falsedoor: decoy request body over 64 KiB")
 
 // limitedBody fails once more than maxProxyBody bytes have been read.
 type limitedBody struct {

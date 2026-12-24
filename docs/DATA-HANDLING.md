@@ -1,6 +1,6 @@
-# DATA-HANDLING.md — what LXS keeps, why, and for how long
+# DATA-HANDLING.md — what Falsedoor keeps, why, and for how long
 
-LXS is a hosted honeypot SOC. Customers point decoys and sensors at the internet, and LXS
+Falsedoor is a hosted honeypot SOC. Customers point decoys and sensors at the internet, and Falsedoor
 stores what attackers do to them. That telemetry includes attacker IP addresses and, because
 decoys present login prompts, **credentials attackers typed**. This page says what is
 collected, how long it is kept, how it can be exported and deleted, and who else processes it.
@@ -27,7 +27,7 @@ reports: [SECURITY.md](../SECURITY.md).
 | Alert channels: Slack/webhook URL and signing secret | the customer | alert delivery; AES-GCM encrypted with `ENCRYPTION_KEY` | `notification_channels` |
 | Audit log: actor, action, target, IP, user agent | every change | accountability | `audit_logs` |
 
-LXS does not collect data about the customer's real users: decoys only see traffic that
+Falsedoor does not collect data about the customer's real users: decoys only see traffic that
 should never reach them. SDK middleware (`prod.*` telemetry) reports signals about real
 assets (e.g. a honeytoken used against a real login) and is opt-in per deployment.
 
@@ -48,7 +48,7 @@ The original sensor record (`raw`) can also contain the typed password until it 
 
 Retention comes from the organization's **plan** (`apps/api/src/lib/plans.ts`). Plans are
 configuration, not billing; an operator sets them with
-`pnpm --filter @lxs/api db:set-plan set <org> <plan>`.
+`pnpm --filter @falsedoor/api db:set-plan set <org> <plan>`.
 
 | Plan | Events | Original record (`raw`) | Projects | Active ingest keys |
 |---|---|---|---|---|

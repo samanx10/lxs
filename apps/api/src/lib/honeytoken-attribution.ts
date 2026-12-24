@@ -1,4 +1,4 @@
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { and, sql as dsql, eq, inArray } from 'drizzle-orm';
 import type { Tx } from '../db/client.js';
 import { honeytokenMints } from '../db/schema.js';

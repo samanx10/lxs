@@ -36,7 +36,7 @@ export default function CoveragePage() {
                   ? `${report.recommendations.length} ${report.recommendations.length === 1 ? "recommendation" : "recommendations"} below.`
                   : "Every check passes."
               }`
-            : "How much of what LXS can see and stop is switched on for this project."
+            : "How much of what Falsedoor can see and stop is switched on for this project."
         }
       />
       {loading && !report ? (

@@ -3,17 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Demo customer app protected by LXS: a real /api/payments route plus the full demo decoy set.",
+  "description": "Demo customer app protected by Falsedoor: a real /api/payments route plus the full demo decoy set.",
   "scripts": {
     "dev": "tsx src/server.ts",
     "start": "tsx src/server.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "decoys:build": "lxs build",
-    "decoys:check": "lxs build --check",
-    "decoys:selftest": "lxs selftest"
+    "decoys:build": "falsedoor build",
+    "decoys:check": "falsedoor build --check",
+    "decoys:selftest": "falsedoor selftest"
   },
   "dependencies": {
-    "lxs": "workspace:*",
+    "falsedoor": "workspace:*",
     "express": "^4.21.2"
   },
   "devDependencies": {

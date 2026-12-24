@@ -16,7 +16,10 @@ const EnvSchema = z.object({
   HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().int().positive().default(8080),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
-  DATABASE_URL: z.string().min(1).default('postgres://lxs:lxs@localhost:5432/lxs'),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default('postgres://falsedoor:falsedoor@localhost:5432/falsedoor'),
   SESSION_SECRET: z.string().min(16).default('dev-only-session-secret-change-me'),
   // 32 bytes, base64 or hex. Encrypts notification channel URLs and signing secrets.
   ENCRYPTION_KEY: z.string().min(1).default(DEV_ENCRYPTION_KEY),
@@ -73,7 +76,7 @@ const EnvSchema = z.object({
   APP_URL: z.string().url().default('http://localhost:3000'),
   // console: log the mail (dev). resend: Resend HTTP API. smtp: not bundled yet (see lib/mailer.ts).
   MAIL_TRANSPORT: z.enum(['console', 'resend', 'smtp']).default('console'),
-  MAIL_FROM: z.string().min(3).default('LXS <no-reply@lxs.dev>'),
+  MAIL_FROM: z.string().min(3).default('Falsedoor <no-reply@falsedoor.example>'),
   RESEND_API_KEY: z.string().optional(),
   SMTP_URL: z.string().optional(),
   // Bot check on signup and password-reset requests. none = off (default).

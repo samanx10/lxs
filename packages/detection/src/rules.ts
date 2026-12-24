@@ -1,4 +1,4 @@
-import type { DecoyEvent, Detection, KillChainStage, Severity, Technique } from '@lxs/schema';
+import type { DecoyEvent, Detection, KillChainStage, Severity, Technique } from '@falsedoor/schema';
 import { mergeTechniques, tech } from './attack-map.js';
 import { laterStage } from './killchain.js';
 import { PUBLISHED_THRESHOLDS, type Thresholds } from './thresholds.js';

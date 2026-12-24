@@ -1,5 +1,5 @@
 /**
- * Thin local fallback used only when `@lxs/detection` cannot be imported.
+ * Thin local fallback used only when `@falsedoor/detection` cannot be imported.
  * Same signatures as the real package; deliberately simple (a handful of rules).
  */
 import type {
@@ -9,14 +9,14 @@ import type {
   KillChainStage,
   Severity,
   Technique,
-} from '@lxs/schema';
+} from '@falsedoor/schema';
 
 export interface DetectionContext {
   now: Date;
   commonCredentials: Set<string>;
   criticalAssets: string[];
   existingDetections?: Detection[];
-  /** Per-deployment thresholds (see @lxs/detection thresholds.ts); the fallback ignores them. */
+  /** Per-deployment thresholds (see @falsedoor/detection thresholds.ts); the fallback ignores them. */
   thresholds?: Record<string, number>;
 }
 

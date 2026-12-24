@@ -28,37 +28,37 @@ import { TestHitCard } from "./test-hit";
 // Per-step command, one-sentence note and the place to go next.
 const STEPS = {
   project: {
-    code: 'curl -X POST $LXS_URL/v1/projects -d \'{"name":"Acme Shop"}\'',
+    code: 'curl -X POST $FALSEDOOR_URL/v1/projects -d \'{"name":"Acme Shop"}\'',
     note: "Or just use the project that was created at sign-up.",
     action: { href: "/settings", label: "Open settings" },
   },
   key: {
-    note: "The key is shown once, and npx lxs init asks for it. Keys are write-only, so a leak can't read your incidents.",
+    note: "The key is shown once, and npx falsedoor init asks for it. Keys are write-only, so a leak can't read your incidents.",
     action: { href: "/settings", label: "Create a key in settings" },
   },
   sdk: {
-    code: "npm i /path/to/lxs-0.1.0.tgz",
-    note: "Pack it from the LXS repo first (sdk/lxs/README.md); the npm package named lxs is unrelated. Then add the one-line middleware to your app.",
+    code: "npm i /path/to/falsedoor-0.1.0.tgz",
+    note: "Pack it from the Falsedoor repo first (sdk/falsedoor/README.md); it is not on npm yet. Then add the one-line middleware to your app.",
   },
   decoys: {
-    code: "npx lxs init\ndocker compose -f lxs/docker-compose.yml up -d",
+    code: "npx falsedoor init\ndocker compose -f falsedoor/docker-compose.yml up -d",
     note: "init writes decoy.config.ts and builds the compose file. Decoys sit on an isolated network.",
     action: { href: "/decoys", label: "Open decoys" },
   },
   sensor: {
-    code: "npx lxs selftest --report",
+    code: "npx falsedoor selftest --report",
     note: "Verifies containment and registers the sensor. This step ticks when the first heartbeat lands.",
     action: { href: "/system", label: "Open platform health" },
     waiting: "Waiting for sensor",
   },
   agent: {
-    code: "npx lxs init --preset shop\nnpx lxs build\nnpx lxs doctor\ndocker compose -f docker-compose.yml -f lxs.compose.yml up -d",
-    note: "init writes decoy.config.ts and .env.lxs (it asks for the key), doctor checks Docker, ports and the key. The agent registers itself on its first heartbeat.",
+    code: "npx falsedoor init --preset shop\nnpx falsedoor build\nnpx falsedoor doctor\ndocker compose -f docker-compose.yml -f falsedoor.compose.yml up -d",
+    note: "init writes decoy.config.ts and .env.falsedoor (it asks for the key), doctor checks Docker, ports and the key. The agent registers itself on its first heartbeat.",
     action: { href: "/system", label: "Open platform health" },
     waiting: "Waiting for agent",
   },
   selftest: {
-    code: "npx lxs selftest --report",
+    code: "npx falsedoor selftest --report",
     note: "Verifies containment and posts the report. This step ticks when it passes.",
     waiting: "Waiting for self-test",
   },

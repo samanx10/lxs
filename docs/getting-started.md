@@ -11,7 +11,7 @@ guarantees to be real (see the note at the end).
 ## 1. Run the platform
 
 ```bash
-git clone <this repo> && cd lxs
+git clone <this repo> && cd falsedoor
 pnpm install
 pnpm platform:up                  # Postgres in Docker
 pnpm db:migrate
@@ -41,16 +41,16 @@ The example app in `examples/acme-shop` is an ordinary Express shop with a real
 
 ```bash
 cd examples/acme-shop
-# lxs is already a workspace dependency here; for your own app see sdk/lxs/README.md
-npx lxs init
+# falsedoor is already a workspace dependency here; for your own app see sdk/falsedoor/README.md
+npx falsedoor init
 ```
 
 `init` writes two files. `decoy.config.ts` is yours to edit:
 
 ```ts
-import { LXS } from 'lxs';
+import { Falsedoor } from 'falsedoor';
 
-const t = new LXS({
+const t = new Falsedoor({
   service: 'shop',           // this app's service name in docker-compose.yml
   mode: 'enforce',           // 'monitor' never blocks, even if the platform asks
   trustProxy: ['loopback'],  // only if a reverse proxy sits in front
@@ -83,13 +83,13 @@ t.honeytokens({ apiKey: { header: 'authorization', prefix: 'acme_live_' } });
 export default t;
 ```
 
-### Or: `lxs.yaml`
+### Or: `falsedoor.yaml`
 
 If you would rather not keep the config in TypeScript (a Go or Python service, or one decoy layout
-shared by several apps), write the same content as `lxs.yaml` and delete `decoy.config.ts`:
+shared by several apps), write the same content as `falsedoor.yaml` and delete `decoy.config.ts`:
 
 ```yaml
-# yaml-language-server: $schema=./node_modules/lxs/schema/lxs.schema.json
+# yaml-language-server: $schema=./node_modules/falsedoor/schema/falsedoor.schema.json
 service: shop
 mode: enforce
 trustProxy: [loopback]
@@ -125,13 +125,13 @@ honeytokens:
     prefix: acme_live_
 ```
 
-`npx lxs build` finds `lxs.yaml` (or `lxs.yml`) on its own when there is no `decoy.config.ts`.
-With both present it refuses to guess: pass `--config lxs.yaml` or delete one. Both formats are
+`npx falsedoor build` finds `falsedoor.yaml` (or `falsedoor.yml`) on its own when there is no `decoy.config.ts`.
+With both present it refuses to guess: pass `--config falsedoor.yaml` or delete one. Both formats are
 validated by the same schema and produce byte-identical output. The JSON Schema in the first line
 gives you completion and checking in editors that support it. In a Node app, mount the middleware
-with `import { loadLxsYaml } from 'lxs'` and `app.use(loadLxsYaml('lxs.yaml').express())`.
+with `import { loadFalsedoorYaml } from 'falsedoor'` and `app.use(loadFalsedoorYaml('falsedoor.yaml').express())`.
 
-`.env.lxs` holds the ingest key and is git-ignored. Paste the key from step 1
+`.env.falsedoor` holds the ingest key and is git-ignored. Paste the key from step 1
 into it.
 
 Then wire the middleware. It must be **first**, before your own routes:
@@ -157,15 +157,15 @@ await fastify.register(decoys.fastify());
 ## 3. Build and deploy
 
 ```bash
-npx lxs build
+npx falsedoor build
 #  ✔ 4 decoys: web-admin /admin · web-bait /.env · web-bait /backup.sql · ssh :22 (db-backup-01)
-#  ✔ 2 assets, 1 honeytoken set generated (.lxs/secrets/, git-ignored)
-#  → docker compose -f docker-compose.yml -f lxs.compose.yml up -d
+#  ✔ 2 assets, 1 honeytoken set generated (.falsedoor/secrets/, git-ignored)
+#  → docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
 
-docker compose -f docker-compose.yml -f lxs.compose.yml up -d
+docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
 ```
 
-`build` is the parser. It compiles your declarations into `lxs.compose.yml` — an
+`build` is the parser. It compiles your declarations into `falsedoor.compose.yml` — an
 **override file**, merged with your own compose file, which is how it can attach the log
 volume to your app's service without you editing anything. Both generated files carry a
 *do not edit by hand* header; regenerate instead. `build --check` fails if they are stale,
@@ -181,7 +181,7 @@ shows four healthy decoys.
 ## 4. Prove the decoys are sealed
 
 ```bash
-npx lxs selftest
+npx falsedoor selftest
 ```
 
 It probes each decoy from the inside and checks it can reach nothing — not the internet,

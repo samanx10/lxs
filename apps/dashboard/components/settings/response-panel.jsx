@@ -459,7 +459,7 @@ function SlackCard() {
                   className="w-40 font-mono"
                 />
                 <Select
-                  aria-label="LXS member"
+                  aria-label="Falsedoor member"
                   value={l.user_id}
                   onValueChange={(v) =>
                     setLinks((ls) => ls.map((x, i) => (i === idx ? { ...x, user_id: v } : x)))

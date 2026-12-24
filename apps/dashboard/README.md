@@ -1,4 +1,4 @@
-# LXS SOC dashboard
+# Falsedoor SOC dashboard
 
 Analyst-facing web app (Next.js 15 App Router, JavaScript, React 19, Tailwind v4, lucide-react, next-themes, sonner, recharts).
 This is a **standalone npm project**, deliberately excluded from the pnpm workspace.
@@ -16,7 +16,7 @@ The dashboard shows real data or a visible failure. If the API is unreachable, s
 the session, a red banner says so, pages show an error or their last good data, and actions
 report the real error.
 
-Set `LXS_ALLOW_MOCK=1` to work without an API. During an outage, reads then fall back to the
+Set `FALSEDOOR_ALLOW_MOCK=1` to work without an API. During an outage, reads then fall back to the
 built-in dataset in `lib/mock.js` under a full-width red **MOCK DATA** banner, with a simulated
 live stream. Real data returns as soon as the API does. 401 and 403 never fall back, and neither
 does any action: block, unblock, status changes and replay always go to the real API.
@@ -27,7 +27,8 @@ does any action: block, unblock, status changes and replay always go to the real
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:8080` | Platform API base URL (`/v1/...`, SSE at `/v1/stream?project=`) |
 | `NEXT_PUBLIC_PROJECT_ID` | auto | Project id. If unset, the dashboard calls `GET /v1/projects` (API runs with `DEV_AUTH_BYPASS=true` in dev) and picks `acme-shop`, else the first project |
-| `LXS_ALLOW_MOCK` | off | `1` allows mock reads during an API outage (see above). Read at runtime by `/api/config` |
+| `NEXT_PUBLIC_SITE_URL` | unset | Public origin of this deployment, e.g. `https://app.example.com`. Read at build time. Without it, the canonical link and the sitemap are left out |
+| `FALSEDOOR_ALLOW_MOCK` | off | `1` allows mock reads during an API outage (see above). Read at runtime by `/api/config` |
 
 Requests use `credentials: 'include'` (session cookie); the API must allow the dashboard origin via CORS.
 
@@ -37,6 +38,8 @@ Requests use `credentials: 'include'` (session cookie); the API must allow the d
 2. `/incidents`, then open **#7** (Critical, Targeted): kill chain, "Why is this critical?" ledger
    (5, 10, 20, 45, 50, 60, 70, then floor Critical), timeline, AI summary, **Block source** (confirm, toast, audit row).
 3. `/attack`, `/decoys` (containment PASS 10/10), `/blocklist`, `/audit`, `/onboarding`.
+
+Public facts, FAQ, JSON-LD and `/llms.txt` all come from `lib/site.js`. Logo files: `docs/brand`.
 
 Routes: `/`, `/feed`, `/incidents`, `/incidents/[id]`, `/attackers`, `/attackers/[id]`, `/attack`, `/decoys`, `/blocklist`,
 `/audit`, `/settings`, `/system`, `/onboarding`.
@@ -48,7 +51,7 @@ sse, store, hooks, labels, nav, toast, utils, mock).
 
 `app/globals.css` is the Genesis `api-client` stylesheet copied wholesale (tokens, utilities, responsive rules) plus the four
 `--sev-*` severity aliases. `components/ui/` (shadcn / Base UI primitives), `Shell.jsx` and `ui.jsx` are copied and re-skinned.
-LXS-only styling lives in `app/lxs.css` (new or `ds-` prefixed class names only; the reference sheet is not modified).
+Falsedoor-only styling lives in `app/falsedoor.css` (new or `ds-` prefixed class names only; the reference sheet is not modified).
 
 ## Severity floors
 

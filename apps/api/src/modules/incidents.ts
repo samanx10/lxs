@@ -1,4 +1,4 @@
-import type { IncidentDetail } from '@lxs/schema';
+import type { IncidentDetail } from '@falsedoor/schema';
 import { and, asc, desc, sql as dsql, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';

@@ -4,7 +4,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { agentSocketPath, createLocalApi, signalToEvent } from '../src/local-api.js';
 import { AuthAggregator, createLocalNormalizer, createNormalizer } from '../src/normalize.js';
 import { PolicyStore, parseRemotePolicy } from '../src/policy.js';
@@ -198,17 +198,17 @@ for (const impl of ['package', 'local'] as const) {
         timestamp: '2026-11-01 10:01:00 UTC',
         remote_host: '198.51.100.12',
         remote_port: '50001',
-        user: 'lxs_fake',
+        user: 'app_readonly',
         error_severity: 'FATAL',
         message:
-          'password authentication failed for user "lxs_fake"; password=must-not-be-retained',
+          'password authentication failed for user "app_readonly"; password=must-not-be-retained',
       }),
     });
     assert.equal(failedAuth?.sensor, 'postgres');
     assert.equal(failedAuth?.event_type, 'auth.attempt');
     assert.equal(failedAuth?.outcome, 'failure');
     assert.equal(failedAuth?.dst_service, 'postgres:5433');
-    assert.equal(failedAuth?.username, 'lxs_fake');
+    assert.equal(failedAuth?.username, 'app_readonly');
     assert.equal(JSON.stringify(failedAuth).includes('must-not-be-retained'), false);
 
     const [statement] = n.normalize({

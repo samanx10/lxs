@@ -1,10 +1,10 @@
-# attacker.md — LXS Attacker Demo App (team reference)
+# attacker.md — Falsedoor Attacker Demo App (team reference)
 
 ### The "attacker's console" we show judges, and the service behind it
 
 | | |
 |---|---|
-| What this is | A **separate, standalone demo app** that plays the attacker on stage. It is how we drive the whole LXS story live: the attacker does something here, and the SOC dashboard lights up in real time. |
+| What this is | A **separate, standalone demo app** that plays the attacker on stage. It is how we drive the whole Falsedoor story live: the attacker does something here, and the SOC dashboard lights up in real time. |
 | What it is NOT | Not part of the product. Not shipped to customers. No login, no accounts, no persistence worth keeping. It exists only for the demo. |
 | Shape (decided) | **Scenario buttons on top + a manual console below.** One-click canned attack chains for the smooth demo, plus a free-form console for when a judge says "do X". |
 | How it hits the decoys (decided) | **A thin attacker API service does the real attacks** (real SSH, real HTTP) against the deployed honeypots, so the dashboard reacts to genuine traffic. A **safe/replay fallback** routes through the platform's deterministic replay endpoint if the live network misbehaves on stage. |
@@ -56,12 +56,12 @@ flowchart LR
         UI -->|"POST /run, /ssh, /http"| API
     end
     subgraph VICTIM["Victim host (the thing we protect)"]
-        APP["Acme Shop app<br/>+ LXS middleware<br/>/admin /.env /api/payments"]
+        APP["Acme Shop app<br/>+ Falsedoor middleware<br/>/admin /.env /api/payments"]
         SSH["ds-ssh (Cowrie)<br/>port 22"]
         WEB["ds-web (decoys)"]
         AG["ds-agent"]
     end
-    PLAT["LXS platform<br/>ingest + detection + dashboard"]
+    PLAT["Falsedoor platform<br/>ingest + detection + dashboard"]
     API -->|"HTTP: /admin, /.env, /api/payments"| APP
     API -->|"SSH: logins, commands"| SSH
     APP --- WEB
@@ -148,7 +148,7 @@ Below the scenario buttons, a console for ad-hoc attacks — this is what you us
 
 Both panels are thin: they just build a request object and `POST /http` or `POST /ssh` to attacker-api, then render the response. No cleverness in the browser.
 
-**The "I was blocked" story.** Both panels prominently surface the blocked state, because the third demo beat depends on the audience *seeing* the attacker get locked out right after the analyst clicks Block. Make the 403 / connection-refused result loud (red banner, "You have been blocked by LXS").
+**The "I was blocked" story.** Both panels prominently surface the blocked state, because the third demo beat depends on the audience *seeing* the attacker get locked out right after the analyst clicks Block. Make the 403 / connection-refused result loud (red banner, "You have been blocked by Falsedoor").
 
 ---
 
@@ -180,7 +180,7 @@ A tiny Express (v5, ESM, to match the Genesis stack) service. One job: take a sc
 | `POST` | `/reset` | — | closes open SSH sessions, clears console state |
 
 **Execution internals:**
-- HTTP uses `fetch`/`undici`. It detects "blocked" from a 403 with the LXS body (or a dropped connection) and "isDecoy" from a response marker the decoy adds (e.g. an `X-DS-Decoy` header the middleware/`ds-web` sets — confirm with the platform team).
+- HTTP uses `fetch`/`undici`. It detects "blocked" from a 403 with the Falsedoor body (or a dropped connection) and "isDecoy" from a response marker the decoy adds (e.g. an `X-DS-Decoy` header the middleware/`ds-web` sets — confirm with the platform team).
 - SSH uses `ssh2`'s `Client`. `connect`/`login` opens a connection; `command` runs in an interactive shell or exec channel and captures stdout. Sessions are keyed by a `sessionId` so the console can run several commands in one "shell". After a block, Cowrie (or the host firewall) refuses the connection — surface that as `refused: true`.
 - **In safe mode**, `/run` ignores the real targets and instead `POST`s the scenario id to `PLATFORM_URL/v1/projects/:pid/demo/replay`, then streams synthetic step results derived from the scenario definition so the console UI still animates.
 - Human pacing: between steps with `persona: "human"`, sleep a seeded 1.5–4s; for `noise`/`opportunistic`, 50–300ms.
@@ -212,7 +212,7 @@ Terminal frame: `{ "type": "done", "steps": 10, "blockedCount": 0 }`.
 
 ```jsonc
 { "status": 403, "blocked": true, "isDecoy": false,
-  "body": "Forbidden", "note": "You have been blocked by LXS" }
+  "body": "Forbidden", "note": "You have been blocked by Falsedoor" }
 ```
 
 **Single SSH result** (`POST /ssh`):
@@ -233,7 +233,7 @@ This is the one real gotcha, flagged in both BREAKDOWN (G6) and the PDF (A3). **
 Three ways to keep the sources distinct, in order of preference:
 
 1. **Separate machines (best for the final demo).** Run attacker-api on a different box (or a cheap VM) from the victim host. Real distinct public IPs; nothing to fake. Run two instances (or two scenarios from two IPs) if you want noise and targeted to look different.
-2. **A declared source-IP label (good enough, matches PDF A3).** attacker-api attaches an `X-DS-Sim-IP` header to HTTP and a documented marker to SSH; the honeypots trust it **only in demo mode** (`LXS_DEV_TRUST_SIM_HEADER=1`, refused in production per BREAKDOWN §5.7). Each scenario uses a fixed documentation-range IP (`203.0.113.66` for the targeted attacker, `198.51.100.x` for noise). The dashboard then shows believable, distinct, "simulated" sources.
+2. **A declared source-IP label (good enough, matches PDF A3).** attacker-api attaches an `X-DS-Sim-IP` header to HTTP and a documented marker to SSH; the honeypots trust it **only in demo mode** (`FALSEDOOR_DEV_TRUST_SIM_HEADER=1`, refused in production per BREAKDOWN §5.7). Each scenario uses a fixed documentation-range IP (`203.0.113.66` for the targeted attacker, `198.51.100.x` for noise). The dashboard then shows believable, distinct, "simulated" sources.
 3. **Safe/replay mode.** The recorded scenarios already carry their own source IPs, so replay sidesteps the problem entirely. This is why safe mode is also the cleanest fallback.
 
 Use (1) if you have a second machine; otherwise (2). Document in the demo script which you are using so a judge asking "is that a real IP?" gets an honest answer ("it is a labelled simulated source in our lab — in production these are real attacker IPs").

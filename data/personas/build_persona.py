@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake a LXS persona into a Cowrie fake filesystem.
+"""Bake a Falsedoor persona into a Cowrie fake filesystem.
 
 Usage: build_persona.py <persona.json> <base-fs.pickle> <out-dir>
 

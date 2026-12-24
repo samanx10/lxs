@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import { isIP } from 'node:net';
 import path from 'node:path';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { z } from 'zod';
 import type { PolicyStore } from './policy.js';
 import type { Counters, Logger } from './telemetry.js';
@@ -17,7 +17,7 @@ import { ulid } from './ulid.js';
 export function agentSocketPath(runDir: string): string {
   if (process.platform === 'win32') {
     const h = createHash('sha1').update(runDir).digest('hex').slice(0, 8);
-    return `\\\\.\\pipe\\lxs-${h}-agent`;
+    return `\\\\.\\pipe\\falsedoor-${h}-agent`;
   }
   return `${runDir}/agent/agent.sock`;
 }

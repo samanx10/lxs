@@ -6,8 +6,8 @@
  */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { evaluateChain, exploitTypes, tagEvent } from '@lxs/detection';
-import { DecoyEvent } from '@lxs/schema';
+import { evaluateChain, exploitTypes, tagEvent } from '@falsedoor/detection';
+import { DecoyEvent } from '@falsedoor/schema';
 import { buildReplayEvents, resolveScenario } from '../src/modules/demo.ts';
 import { computeUncovered, needsAssessment } from '../src/worker/uncovered.ts';
 

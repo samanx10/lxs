@@ -1,4 +1,4 @@
-# LXS Dashboard — UI/UX Review & Fix Strategy
+# Falsedoor Dashboard — UI/UX Review & Fix Strategy
 
 Reviewed 2026-11-22 in Chrome (1366×543 viewport, plus 390 px mobile frames), light and dark theme,
 against the full local stack (`pnpm demo`: Postgres, API, agent, decoys, attacker console) with real seeded incidents.
@@ -17,9 +17,9 @@ links with 17–21 px hit areas. Target: PASS on every page.
 
 | # | Problem | Fix |
 |---|---|---|
-| S1 ✅ fixed | `pnpm demo` fails with `could not log in as demo@lxs.dev (HTTP 401)` when the Postgres volume predates the `demo-analyst` username. `seed.ts` only inserts the user if missing, so the old username (`user-0389ffde`) survives, while `demo.mjs` logs in by username. | Make `demo.mjs` log in with `DEMO_EMAIL` (always unique), or have the seed upsert `username`. Workaround used: `LXS_DEMO_USERNAME=demo@lxs.dev pnpm demo`. |
-| S2 ✅ fixed | On Windows, first `pnpm demo` fails at `'lxs' is not recognized` — the `lxs` bin in `examples/acme-shop` is not linked because `sdk/lxs/dist` didn't exist at install time. | In `demo.mjs`, run `pnpm install --offline` after the build step (or invoke `node ../../sdk/lxs/dist/cli.js` directly). |
-| S3 | Dashboard with no API shows only a bare line "Could not verify your session…" even though `LXS_ALLOW_MOCK=1` exists — mock mode never gets past the session gate. | Let the session gate fall through to mock mode when `allowMock` is on, or document it. |
+| S1 ✅ fixed | `pnpm demo` fails with `could not log in as demo@falsedoor.example (HTTP 401)` when the Postgres volume predates the `demo-analyst` username. `seed.ts` only inserts the user if missing, so the old username (`user-0389ffde`) survives, while `demo.mjs` logs in by username. | Make `demo.mjs` log in with `DEMO_EMAIL` (always unique), or have the seed upsert `username`. Workaround used: `FALSEDOOR_DEMO_USERNAME=demo@falsedoor.example pnpm demo`. |
+| S2 ✅ fixed | On Windows, first `pnpm demo` fails at `'falsedoor' is not recognized` — the `falsedoor` bin in `examples/acme-shop` is not linked because `sdk/falsedoor/dist` didn't exist at install time. | In `demo.mjs`, run `pnpm install --offline` after the build step (or invoke `node ../../sdk/falsedoor/dist/cli.js` directly). |
+| S3 | Dashboard with no API shows only a bare line "Could not verify your session…" even though `FALSEDOOR_ALLOW_MOCK=1` exists — mock mode never gets past the session gate. | Let the session gate fall through to mock mode when `allowMock` is on, or document it. |
 
 ---
 
@@ -28,7 +28,7 @@ links with 17–21 px hit areas. Target: PASS on every page.
 1. **No type scale.** CSS uses **21 distinct px font sizes** (9, 9.5, 10, 10.5, 11, 11.5, 12, 12.5, 13, 13.5, 14, 15, 16, 17, 18, 21, 23, 25, 26, 30, 38) plus clamp(38–68 px) on the landing page. A single page (`/incidents`) renders **10 sizes**. Body base is **13 px**; **30 text elements on /incidents are under 12 px** (ATT&CK chips 9.5 px, nav group labels 10 px).
 2. **No weight scale.** **19 distinct font weights** (400, 500, 540, 550, 560, 570, 580, 600, 620, 650, 700, 720, 750…). Values like 540/570/620 snap to the nearest real weight anyway, so hierarchy is accidental.
 3. **The font is never loaded.** `--font-sans: Inter, …` but there is no `next/font` or stylesheet. Users without Inter installed get Segoe UI/system — different metrics, different look per machine. Mono is `SFMono-Regular, Consolas` — Consolas on Windows, which renders noticeably smaller than the sans.
-4. **Three competing component systems.** `globals.css` (copied wholesale from another project "Genesis"), `lxs.css` (1,832 lines, 42 `ds-*` classes, 11 media queries layered on top), and shadcn/Base UI in `components/ui/`. Usage: **39 `.btn` class buttons + 34 raw `<button>` vs 9 shadcn `<Button>`**; **5 raw `<select>` vs 0 shadcn `<Select>`**; **2 raw `<table>` vs 10 shadcn `<Table>`**; **155 inline `style={{}}`**. Result: 3 button heights (26/28/30 px) on one page, inconsistent radii, paddings and focus rings.
+4. **Three competing component systems.** `globals.css` (copied wholesale from another project "Genesis"), `falsedoor.css` (1,832 lines, 42 `ds-*` classes, 11 media queries layered on top), and shadcn/Base UI in `components/ui/`. Usage: **39 `.btn` class buttons + 34 raw `<button>` vs 9 shadcn `<Button>`**; **5 raw `<select>` vs 0 shadcn `<Select>`**; **2 raw `<table>` vs 10 shadcn `<Table>`**; **155 inline `style={{}}`**. Result: 3 button heights (26/28/30 px) on one page, inconsistent radii, paddings and focus rings.
 5. **Layout patches instead of a layout system.** `globals.css` contains dozens of `min-width:0` / `overflow-wrap:anywhere` override rules targeting `[data-slot]` — symptoms of grids that were never designed for their content.
 
 ---
@@ -167,7 +167,7 @@ Pick **shadcn/Base UI** (already installed) as the only system and migrate to it
 - `Tabs` (`TabsList` hugging content, not stretched) → fixes I1.
 - `PageHeader` (title + description + actions; drop the eyebrow, rely on breadcrumb) and `Card` with compact header (title 16/600, subtitle 13, toolbar slot on the same row as the title).
 - `EmptyState`, `Skeleton` usage for every list.
-Then **delete** the Genesis `globals.css` leftovers (`.pill`, `.chip`, `.btn`, `.resource-row`, `.provider`, the `[data-slot]` min-width patches) and shrink `lxs.css` to page-specific layout only. Target: no inline `style={{}}` except dynamic values (colours from data, widths).
+Then **delete** the Genesis `globals.css` leftovers (`.pill`, `.chip`, `.btn`, `.resource-row`, `.provider`, the `[data-slot]` min-width patches) and shrink `falsedoor.css` to page-specific layout only. Target: no inline `style={{}}` except dynamic values (colours from data, widths).
 
 ### Phase 3 — Shell & layout (1 day)
 - Sidebar: `height:100dvh; overflow-y:auto` for the nav list, footer pinned; collapsible to icon rail ≥ 980 px; **below 768 px use a `Sheet` drawer** behind a hamburger instead of the scrolling strip (R1, R2).
@@ -237,7 +237,7 @@ Audit after the redesign (`ui-audit` checks at 1366 px, dark):
 | `/incidents/[id]` | 6 | 3 | 0 | 1 | none |
 | `/feed` | 5 | 3 | 0 | 1 | none |
 
-- Legacy CSS went from 2,078 lines (globals.css + lxs.css) to 256, all inside `@layer components`. About 330 dead selectors were removed.
+- Legacy CSS went from 2,078 lines (globals.css + falsedoor.css) to 256, all inside `@layer components`. About 330 dead selectors were removed.
 - Done: S1, S2, G1–G11, L1–L4, O1–O4, I1–I5, D1–D8, F1–F3, A1–A3, M1–M4, C1–C2, B1, U1–U2, T1–T3, Y1–Y3, N1–N3, R1–R4.
 - Incident detail page: 2,958 px → 1,722 px tall.
 

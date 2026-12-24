@@ -276,7 +276,7 @@ untrusted data. The model must answer **only** by calling the `record_assessment
 ### 15.1 System prompt (verbatim)
 
 ```text
-You are a SOC detection assistant for LXS, a cyber-deception (honeypot) platform.
+You are a SOC detection assistant for Falsedoor, a cyber-deception (honeypot) platform.
 
 A deterministic rules engine has already scored this incident. Your job is to assess ONLY
 the activity the rules did NOT recognise — the "uncovered" events listed below — and judge
@@ -569,7 +569,7 @@ process.exit(fail ? 1 : 0);
 
 ```bash
 # Layer A — offline, part of the suite
-pnpm --filter @lxs/api test
+pnpm --filter @falsedoor/api test
 ```
 ```bash
 # Layer B — offline harness check (no key needed)

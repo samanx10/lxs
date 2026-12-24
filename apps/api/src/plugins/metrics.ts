@@ -17,38 +17,38 @@ import { getBoss, QUEUES } from '../jobs/queue.js';
  * process has no HTTP server, so its metrics are not scrapeable today (see docs/OPERATIONS.md).
  */
 export const registry = new Registry();
-collectDefaultMetrics({ register: registry, prefix: 'lxs_process_' });
+collectDefaultMetrics({ register: registry, prefix: 'falsedoor_process_' });
 
 const SECONDS_BUCKETS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 60, 120];
 
 export const ingestRequests = new Counter({
-  name: 'lxs_ingest_requests_total',
+  name: 'falsedoor_ingest_requests_total',
   help: 'POST /v1/ingest requests by outcome (accepted, quota_exceeded, error)',
   labelNames: ['outcome'] as const,
   registers: [registry],
 });
 export const ingestEvents = new Counter({
-  name: 'lxs_ingest_events_total',
+  name: 'falsedoor_ingest_events_total',
   help: 'Ingested events by outcome (accepted, duplicate, rejected, throttled)',
   labelNames: ['outcome'] as const,
   registers: [registry],
 });
 export const ingestBytes = new Counter({
-  name: 'lxs_ingest_bytes_total',
+  name: 'falsedoor_ingest_bytes_total',
   help: 'Ingest envelope bytes (decoded JSON) by request outcome',
   labelNames: ['outcome'] as const,
   registers: [registry],
 });
 
 export const detectionLatency = new Histogram({
-  name: 'lxs_detection_latency_seconds',
+  name: 'falsedoor_detection_latency_seconds',
   help: 'Time from an event being stored (received_at) to its incident being written',
   buckets: SECONDS_BUCKETS,
   registers: [registry],
 });
 
 export const jobDuration = new Histogram({
-  name: 'lxs_worker_job_duration_seconds',
+  name: 'falsedoor_worker_job_duration_seconds',
   help: 'Worker job handler duration by queue and outcome',
   labelNames: ['queue', 'outcome'] as const,
   buckets: SECONDS_BUCKETS,
@@ -69,19 +69,19 @@ export async function timeJob<T>(queue: string, fn: () => Promise<T>): Promise<T
 }
 
 export const llmCalls = new Counter({
-  name: 'lxs_llm_calls_total',
+  name: 'falsedoor_llm_calls_total',
   help: 'LLM provider calls by provider, model and outcome (ok, error)',
   labelNames: ['provider', 'model', 'outcome'] as const,
   registers: [registry],
 });
 export const llmTokens = new Counter({
-  name: 'lxs_llm_tokens_total',
+  name: 'falsedoor_llm_tokens_total',
   help: 'LLM tokens reported by the provider, by direction (input, output)',
   labelNames: ['provider', 'model', 'direction'] as const,
   registers: [registry],
 });
 export const llmCost = new Counter({
-  name: 'lxs_llm_cost_usd_total',
+  name: 'falsedoor_llm_cost_usd_total',
   help: 'Estimated LLM spend in USD from list prices (0 for models without a known price)',
   labelNames: ['provider', 'model'] as const,
   registers: [registry],
@@ -121,14 +121,14 @@ export function recordLlmCall(
 }
 
 export const notificationDeliveries = new Counter({
-  name: 'lxs_notification_deliveries_total',
+  name: 'falsedoor_notification_deliveries_total',
   help: 'Alert delivery attempts by channel type and status (ok, failed)',
   labelNames: ['channel_type', 'status'] as const,
   registers: [registry],
 });
 
 export const httpDuration = new Histogram({
-  name: 'lxs_http_request_duration_seconds',
+  name: 'falsedoor_http_request_duration_seconds',
   help: 'HTTP request duration by method, route pattern and status code',
   labelNames: ['method', 'route', 'status_code'] as const,
   buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
@@ -136,7 +136,7 @@ export const httpDuration = new Histogram({
 });
 
 new Gauge({
-  name: 'lxs_queue_depth',
+  name: 'falsedoor_queue_depth',
   help: 'pg-boss jobs per queue: queued (created or retry) and active. Collected on scrape.',
   labelNames: ['queue', 'state'] as const,
   registers: [registry],

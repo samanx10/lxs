@@ -11,19 +11,19 @@ import { buildServer } from './server.js';
  * There is no TCP listener, no outbound connection and no child process anywhere in this program.
  */
 function defaultSocket(): string {
-  const runDir = process.env.LXS_RUN_DIR ?? '/run/lxs';
+  const runDir = process.env.FALSEDOOR_RUN_DIR ?? '/run/falsedoor';
   if (process.platform === 'win32') {
     const h = createHash('sha1').update(runDir).digest('hex').slice(0, 8);
-    return `\\\\.\\pipe\\lxs-${h}-web`;
+    return `\\\\.\\pipe\\falsedoor-${h}-web`;
   }
   return `${runDir}/web/web.sock`;
 }
 
 async function main(): Promise<void> {
   const socketPath = process.env.DS_WEB_SOCKET ?? defaultSocket();
-  const configPath = process.env.DS_WEB_CONFIG ?? '/etc/lxs/web-decoys.json';
-  const tokensPath = process.env.DS_WEB_HONEYTOKENS ?? '/etc/lxs/honeytokens.json';
-  const logDir = process.env.DS_WEB_LOG_DIR ?? '/var/log/lxs';
+  const configPath = process.env.DS_WEB_CONFIG ?? '/etc/falsedoor/web-decoys.json';
+  const tokensPath = process.env.DS_WEB_HONEYTOKENS ?? '/etc/falsedoor/honeytokens.json';
+  const logDir = process.env.DS_WEB_LOG_DIR ?? '/var/log/falsedoor';
 
   const decoys = loadDecoys(configPath);
   const honeytokens = loadHoneytokens(tokensPath);

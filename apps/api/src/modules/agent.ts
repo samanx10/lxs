@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { AgentHeartbeat, AgentRegister, ContainmentReport } from '@lxs/schema';
+import { AgentHeartbeat, AgentRegister, ContainmentReport } from '@falsedoor/schema';
 import { and, sql as dsql, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { db } from '../db/client.js';
@@ -213,7 +213,7 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true, policy_version: p?.v ?? 0, server_time: new Date().toISOString() };
   });
 
-  /** Read-only key check for `lxs doctor`: which project this key writes to. Registers no sensor and changes nothing (beyond the key's last-used stamp). */
+  /** Read-only key check for `falsedoor doctor`: which project this key writes to. Registers no sensor and changes nothing (beyond the key's last-used stamp). */
   app.get('/v1/agent/whoami', pre, async (req) => {
     const auth = req.ingest!;
     const [p] = await db

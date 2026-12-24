@@ -8,7 +8,7 @@ Last updated: [date]
 
 ## 1. The service
 
-LXS ("we") provides a hosted service that receives telemetry from decoys ("honeypots") and
+Falsedoor ("we") provides a hosted service that receives telemetry from decoys ("honeypots") and
 sensors you deploy, detects attacks, and lets you respond (for example by blocking source IPs
 at your own sensors). These terms apply to [Company legal name] and the organization you
 represent ("you").
@@ -22,7 +22,7 @@ organization and what roles they have.
 ## 3. Acceptable use
 
 You may deploy decoys only on infrastructure you own or are authorized to use, and only to
-observe traffic directed at them. You may not use LXS to attack, entrap or collect data about
+observe traffic directed at them. You may not use Falsedoor to attack, entrap or collect data about
 specific individuals, to host malware for distribution, or to bypass the containment the
 agent applies. You are responsible for complying with laws that apply to monitoring network
 traffic in your jurisdiction. [Counsel: interception and computer-misuse laws by region.]

@@ -27,7 +27,7 @@ func run(b *testing.B, h http.Handler) {
 
 func BenchmarkBare(b *testing.B) { run(b, App) }
 
-func BenchmarkWithLXS(b *testing.B) {
+func BenchmarkWithFalsedoor(b *testing.B) {
 	m, cleanup, err := Start()
 	if err != nil {
 		b.Fatal(err)

@@ -141,11 +141,11 @@ const slackEscape = (s: string) =>
 
 /** Interactive buttons (need a Slack app; see docs/ALERTS.md). Handled by modules/integrations-slack.ts. */
 export const SLACK_ACTIONS = {
-  block: 'lxs_block_24h',
-  ignore: 'lxs_ignore',
-  undo: 'lxs_undo_block',
+  block: 'falsedoor_block_24h',
+  ignore: 'falsedoor_ignore',
+  undo: 'falsedoor_undo_block',
 } as const;
-export const SLACK_RESPONSE_BLOCK_ID = 'lxs_response';
+export const SLACK_RESPONSE_BLOCK_ID = 'falsedoor_response';
 
 /** Button value: which project and incident the click is about (the signature is checked per project). */
 export const slackActionValue = (projectId: string, incidentId: string, blockId?: string): string =>
@@ -265,7 +265,7 @@ export function formatTest(
   projectId: string,
   now = new Date(),
 ): Record<string, unknown> {
-  const text = `LXS test alert for channel "${channelName}". Delivery works.`;
+  const text = `Falsedoor test alert for channel "${channelName}". Delivery works.`;
   if (type === 'slack')
     return {
       text,
@@ -284,7 +284,7 @@ export function formatTest(
 
 export const generateSigningSecret = (): string => `whsec_${randomBytes(32).toString('base64url')}`;
 
-/** `X-LXS-Signature: t=<unix>,v1=<hex hmac-sha256(secret, "<t>.<body>")>` */
+/** `X-Falsedoor-Signature: t=<unix>,v1=<hex hmac-sha256(secret, "<t>.<body>")>` */
 export function signatureHeader(secret: string, body: string, t: number): string {
   const v1 = createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
   return `t=${t},v1=${v1}`;
@@ -363,7 +363,7 @@ export function postJson(
         headers: {
           'content-type': 'application/json',
           'content-length': String(Buffer.byteLength(body)),
-          'user-agent': 'LXS-Alerts/1',
+          'user-agent': 'Falsedoor-Alerts/1',
           ...headers,
         },
         lookup: safeLookup({ allowPrivate: opts.allowPrivate, resolver: opts.resolver }),
@@ -415,7 +415,7 @@ export function sendToChannel(
   const headers: Record<string, string> = {};
   if (ch.type !== 'slack' && ch.secret) {
     const t = Math.floor((opts.now ?? new Date()).getTime() / 1000);
-    headers['x-lxs-signature'] = signatureHeader(ch.secret, body, t);
+    headers['x-falsedoor-signature'] = signatureHeader(ch.secret, body, t);
   }
   return postJson(ch.url, body, headers, opts);
 }

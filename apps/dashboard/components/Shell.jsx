@@ -15,6 +15,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useRef, useState } from "react";
+import { FalsedoorMark } from "@/components/brand";
 import { Badge, Count } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -265,14 +266,7 @@ function AppShell({ children, path }) {
 /* ───────── Sidebar ───────── */
 
 function BrandMark() {
-  return (
-    <span
-      aria-hidden
-      className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]"
-    >
-      L
-    </span>
-  );
+  return <FalsedoorMark className="size-6 shrink-0 text-primary" />;
 }
 
 /**
@@ -281,7 +275,7 @@ function BrandMark() {
  */
 function WorkspaceSwitcher({ projects, projectId, rail = false, onNavigate }) {
   const current = projects.find((p) => p.id === projectId);
-  const name = current?.name || "LXS";
+  const name = current?.name || "Falsedoor";
   const multi = projects.length > 1;
   const cls = cn(
     "flex h-10 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-sm font-medium text-sidebar-foreground transition-colors duration-150",
@@ -554,7 +548,7 @@ function Crumbs({ path, ready }) {
             href={cur?.href || "/dashboard"}
             className={cn("rounded-sm hover:text-foreground", focusRing)}
           >
-            {cur?.label ?? "LXS"}
+            {cur?.label ?? "Falsedoor"}
           </Link>
           <ChevronRight aria-hidden className="mx-1 inline size-3.5 align-[-2px]" />
           <span aria-current="page" className="font-medium text-foreground">
@@ -563,7 +557,7 @@ function Crumbs({ path, ready }) {
         </>
       ) : (
         <span aria-current="page" className="font-medium text-foreground">
-          {cur?.label ?? "LXS"}
+          {cur?.label ?? "Falsedoor"}
         </span>
       )}
     </nav>
@@ -705,8 +699,8 @@ function StatusBanner() {
       {demo ? (
         <span>
           <strong className="font-semibold">Mock data: nothing on this screen is real.</strong> The
-          API at {coreUrl()} is unavailable and LXS_ALLOW_MOCK=1 is set. Actions still go to the
-          real API and will fail.
+          API at {coreUrl()} is unavailable and FALSEDOOR_ALLOW_MOCK=1 is set. Actions still go to
+          the real API and will fail.
         </span>
       ) : (
         <span>

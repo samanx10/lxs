@@ -76,7 +76,7 @@ export function milestoneToAnnounce(items = [], dismissed = [], now = Date.now()
   return fresh[0] ?? null;
 }
 
-const DISMISS_KEY = "lxs.milestones.dismissed";
+const DISMISS_KEY = "falsedoor.milestones.dismissed";
 /** Dismissed milestone keys for a project (per browser). Never throws. */
 export function readDismissed(projectId) {
   try {

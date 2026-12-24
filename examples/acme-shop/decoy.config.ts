@@ -1,7 +1,7 @@
 // decoy.config.ts: declares the decoys. Nothing here is secret, so this file is committed.
-import { LXS } from 'lxs';
+import { Falsedoor } from 'falsedoor';
 
-const t = new LXS({
+const t = new Falsedoor({
   service: 'shop', // the app's service name in docker-compose.yml
   mode: 'enforce', // 'monitor' never blocks, even if the platform asks
   // trustProxy: ['loopback'], // only if a reverse proxy runs in front of the app

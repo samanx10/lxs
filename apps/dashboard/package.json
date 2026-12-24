@@ -1,8 +1,8 @@
 {
-  "name": "lxs-dashboard",
+  "name": "falsedoor-dashboard",
   "version": "0.1.0",
   "private": true,
-  "description": "LXS SOC dashboard (standalone npm project, excluded from the pnpm workspace). Design system copied from the Genesis api-client.",
+  "description": "Falsedoor SOC dashboard (standalone npm project, excluded from the pnpm workspace). Design system copied from the Genesis api-client.",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

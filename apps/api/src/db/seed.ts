@@ -5,7 +5,7 @@ import { db, sql } from './client.js';
 import { runMigrations } from './migrate.js';
 import { apiKeys, memberships, organizations, projects, users } from './schema.js';
 
-const DEMO_EMAIL = 'demo@lxs.dev';
+const DEMO_EMAIL = 'demo@falsedoor.example';
 const DEMO_USERNAME = 'demo-analyst';
 const DEMO_PASSWORD = 'demo1234';
 

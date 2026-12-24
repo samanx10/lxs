@@ -60,7 +60,9 @@ type Reservation = { allowed: true } | { allowed: false; reason: CapReason };
 export async function reserveLlmCall(projectId: string, now = new Date()): Promise<Reservation> {
   const day = utcDay(now);
   return db.transaction(async (tx) => {
-    await tx.execute(dsql`select pg_advisory_xact_lock(hashtextextended('lxs:llm-budget', 0))`);
+    await tx.execute(
+      dsql`select pg_advisory_xact_lock(hashtextextended('falsedoor:llm-budget', 0))`,
+    );
     const rows = (await tx.execute(dsql`
       select p.org_id::text as org_id, p.ai_daily_cap as project_cap, o.llm_daily_cap as org_cap, o.plan as org_plan,
         (select coalesce(sum(u.calls), 0)::int from llm_usage u where u.day = ${day}) as global_used,

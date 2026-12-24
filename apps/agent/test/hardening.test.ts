@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { type DecoyEvent, DecoyEvent as DecoyEventSchema } from '@lxs/schema';
+import { type DecoyEvent, DecoyEvent as DecoyEventSchema } from '@falsedoor/schema';
 import { loadConfig, stableHostname } from '../src/config.js';
 import { LruMap } from '../src/lru.js';
 import {
@@ -201,12 +201,12 @@ test('the agent tails firewall.jsonl and auth.jsonl from the telemetry dir', asy
   assert.deepEqual(telemetryTailSources([], telDir), []);
 });
 
-test('LXS_TELEMETRY_DIR overrides the telemetry dir and turns tailing on', () => {
-  const base = { LXS_INGEST_KEY: 'k', LXS_ENDPOINT: 'http://x' };
+test('FALSEDOOR_TELEMETRY_DIR overrides the telemetry dir and turns tailing on', () => {
+  const base = { FALSEDOOR_INGEST_KEY: 'k', FALSEDOOR_ENDPOINT: 'http://x' };
   const d = loadConfig(base);
-  assert.equal(d.telemetryDir, '/var/log/lxs/telemetry');
+  assert.equal(d.telemetryDir, '/var/log/falsedoor/telemetry');
   assert.equal(d.telemetryFromEnv, false);
-  const e = loadConfig({ ...base, LXS_TELEMETRY_DIR: '/srv/tel' });
+  const e = loadConfig({ ...base, FALSEDOOR_TELEMETRY_DIR: '/srv/tel' });
   assert.equal(e.telemetryDir, '/srv/tel');
   assert.equal(e.telemetryFromEnv, true);
 });

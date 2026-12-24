@@ -1,4 +1,4 @@
-// Default configuration: no LXS_ALLOW_MOCK. The dashboard must never show invented data.
+// Default configuration: no FALSEDOOR_ALLOW_MOCK. The dashboard must never show invented data.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { hang, healthy, installFetch, json, networkDown } from "./helpers.mjs";
@@ -7,7 +7,7 @@ const net = installFetch({ allowMock: false });
 const { api, CoreError, getApiProblem, isDemo } = await import("../lib/core.js");
 
 afterEach(() => {
-  assert.equal(isDemo(), false, "demo mode must never engage without LXS_ALLOW_MOCK");
+  assert.equal(isDemo(), false, "demo mode must never engage without FALSEDOOR_ALLOW_MOCK");
 });
 
 const READS = [

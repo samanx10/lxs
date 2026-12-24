@@ -687,7 +687,7 @@ export const slackIntegrations = pgTable('slack_integrations', {
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
 
-/** Slack user -> LXS member, for projects without a bot token (no users.info lookup). */
+/** Slack user -> Falsedoor member, for projects without a bot token (no users.info lookup). */
 export const slackUserLinks = pgTable(
   'slack_user_links',
   {

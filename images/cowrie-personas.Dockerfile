@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
-# Cowrie with the LXS personas baked in. Build context: the monorepo root.
-#   docker build -f images/cowrie-personas.Dockerfile -t ghcr.io/lxs/cowrie-personas:0.1.0 .
+# Cowrie with the Falsedoor personas baked in. Build context: the monorepo root.
+#   docker build -f images/cowrie-personas.Dockerfile -t ghcr.io/samanx10/falsedoor/cowrie-personas:0.1.0 .
 #
 # Pin the upstream image by digest for releases:
 #   --build-arg COWRIE_IMAGE=docker.io/cowrie/cowrie@sha256:<digest>
@@ -19,12 +19,12 @@ RUN ["/cowrie/cowrie-env/bin/python3", "/tmp/bake.py"]
 # --- stage 2: runtime ----------------------------------------------------------------------------------------
 FROM ${COWRIE_IMAGE}
 COPY --from=persona-build /out/personas /cowrie/cowrie-git/share/cowrie/personas
-# Default config: accepts admin/admin, forwarding disabled, JSON logging on, telnet off. `lxs build`
+# Default config: accepts admin/admin, forwarding disabled, JSON logging on, telnet off. `falsedoor build`
 # mounts a per-decoy cowrie.cfg / userdb.txt over these (same safety properties, persona and hostname chosen per decoy).
 COPY images/cowrie-personas/cowrie.cfg /cowrie/cowrie-git/etc/cowrie.cfg
 COPY images/cowrie-personas/userdb.txt /cowrie/cowrie-git/etc/userdb.txt
-LABEL org.opencontainers.image.title="lxs-cowrie-personas" \
-      org.opencontainers.image.description="Cowrie SSH honeypot with LXS persona filesystems" \
+LABEL org.opencontainers.image.title="falsedoor-cowrie-personas" \
+      org.opencontainers.image.description="Cowrie SSH honeypot with Falsedoor persona filesystems" \
       org.opencontainers.image.version="0.1.0"
 EXPOSE 2222
 # Upstream ENTRYPOINT/CMD (non-root user 999, twistd in the foreground) are inherited unchanged.

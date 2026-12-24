@@ -15,12 +15,12 @@ export interface AgentConfig {
   honeytokensPath: string;
   commonCredsPath: string;
   hostname: string;
-  /** LXS_SENSOR_HOSTNAME was set: use it as is. */
+  /** FALSEDOOR_SENSOR_HOSTNAME was set: use it as is. */
   hostnameFromEnv: boolean;
   markSimulated: boolean;
-  /** Directory with production firewall.jsonl / auth.jsonl (mounted by `lxs build` when declared). */
+  /** Directory with production firewall.jsonl / auth.jsonl (mounted by `falsedoor build` when declared). */
   telemetryDir: string;
-  /** LXS_TELEMETRY_DIR was set explicitly: tail both files even if the manifest does not declare them. */
+  /** FALSEDOOR_TELEMETRY_DIR was set explicitly: tail both files even if the manifest does not declare them. */
   telemetryFromEnv: boolean;
   /** Overrides from the platform's register response may replace these. */
   heartbeatSeconds: number;
@@ -29,26 +29,26 @@ export interface AgentConfig {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AgentConfig {
-  const key = env.LXS_INGEST_KEY?.trim() ?? '';
-  const endpoint = (env.LXS_ENDPOINT ?? '').trim().replace(/\/+$/, '');
-  if (!key) throw new Error('LXS_INGEST_KEY is not set (put it in .env.lxs)');
-  if (!endpoint) throw new Error('LXS_ENDPOINT is not set (put it in .env.lxs)');
+  const key = env.FALSEDOOR_INGEST_KEY?.trim() ?? '';
+  const endpoint = (env.FALSEDOOR_ENDPOINT ?? '').trim().replace(/\/+$/, '');
+  if (!key) throw new Error('FALSEDOOR_INGEST_KEY is not set (put it in .env.falsedoor)');
+  if (!endpoint) throw new Error('FALSEDOOR_ENDPOINT is not set (put it in .env.falsedoor)');
   if (!/^https?:\/\//.test(endpoint))
-    throw new Error('LXS_ENDPOINT must start with http:// or https://');
+    throw new Error('FALSEDOOR_ENDPOINT must start with http:// or https://');
   return {
     key,
     endpoint,
-    runDir: env.LXS_RUN_DIR ?? '/run/lxs',
-    logDir: env.LXS_LOG_DIR ?? '/var/log/lxs',
-    stateDir: env.LXS_STATE_DIR ?? '/var/lib/lxs',
-    manifestPath: env.LXS_MANIFEST ?? '/etc/lxs/manifest.json',
-    honeytokensPath: env.LXS_HONEYTOKENS ?? '/etc/lxs/honeytokens.json',
-    commonCredsPath: env.LXS_COMMON_CREDS ?? '/etc/lxs/common-creds.txt',
-    hostname: env.LXS_SENSOR_HOSTNAME ?? os.hostname(),
-    hostnameFromEnv: Boolean(env.LXS_SENSOR_HOSTNAME),
-    markSimulated: env.LXS_MARK_SIMULATED === '1',
-    telemetryDir: env.LXS_TELEMETRY_DIR?.trim() || '/var/log/lxs/telemetry',
-    telemetryFromEnv: Boolean(env.LXS_TELEMETRY_DIR?.trim()),
+    runDir: env.FALSEDOOR_RUN_DIR ?? '/run/falsedoor',
+    logDir: env.FALSEDOOR_LOG_DIR ?? '/var/log/falsedoor',
+    stateDir: env.FALSEDOOR_STATE_DIR ?? '/var/lib/falsedoor',
+    manifestPath: env.FALSEDOOR_MANIFEST ?? '/etc/falsedoor/manifest.json',
+    honeytokensPath: env.FALSEDOOR_HONEYTOKENS ?? '/etc/falsedoor/honeytokens.json',
+    commonCredsPath: env.FALSEDOOR_COMMON_CREDS ?? '/etc/falsedoor/common-creds.txt',
+    hostname: env.FALSEDOOR_SENSOR_HOSTNAME ?? os.hostname(),
+    hostnameFromEnv: Boolean(env.FALSEDOOR_SENSOR_HOSTNAME),
+    markSimulated: env.FALSEDOOR_MARK_SIMULATED === '1',
+    telemetryDir: env.FALSEDOOR_TELEMETRY_DIR?.trim() || '/var/log/falsedoor/telemetry',
+    telemetryFromEnv: Boolean(env.FALSEDOOR_TELEMETRY_DIR?.trim()),
     heartbeatSeconds: 30,
     policyPollSeconds: 10,
     maxBatch: 500,

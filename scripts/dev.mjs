@@ -92,7 +92,7 @@ if (!args.has('--no-db')) {
 }
 
 ensureDeps('dashboard', join(root, 'apps/dashboard'));
-start('api', pnpm, ['--filter', '@lxs/api', 'dev'], root);
+start('api', pnpm, ['--filter', '@falsedoor/api', 'dev'], root);
 start('dashboard', npm, ['run', 'dev'], join(root, 'apps/dashboard'), npmEnv);
 
 if (args.has('--attacker')) {
@@ -103,7 +103,7 @@ if (args.has('--attacker')) {
 }
 
 console.log(`
-\x1b[1mLXS dev\x1b[0m
+\x1b[1mFalsedoor dev\x1b[0m
   API        http://localhost:8080   (/healthz)
   Dashboard  http://localhost:3000
 ${args.has('--attacker') ? '  Attacker   http://localhost:3002   (api :6060)\n' : ''}  Ctrl-C to stop everything.

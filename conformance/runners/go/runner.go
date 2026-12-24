@@ -19,11 +19,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/labstack/echo/v4"
 
-	lxs "github.com/samanx10/lxs/sdk/go"
-	lxschi "github.com/samanx10/lxs/sdk/go/chi"
-	lxsecho "github.com/samanx10/lxs/sdk/go/echo"
-	lxsgin "github.com/samanx10/lxs/sdk/go/gin"
-	"github.com/samanx10/lxs/sdk/go/lxstest"
+	falsedoor "github.com/samanx10/falsedoor/sdk/go"
+	falsedoorchi "github.com/samanx10/falsedoor/sdk/go/chi"
+	falsedoorecho "github.com/samanx10/falsedoor/sdk/go/echo"
+	"github.com/samanx10/falsedoor/sdk/go/falsedoortest"
+	falsedoorgin "github.com/samanx10/falsedoor/sdk/go/gin"
 )
 
 // Frameworks the Go SDK ships adapters for.
@@ -63,20 +63,20 @@ func (a *app) nethttp(w http.ResponseWriter, r *http.Request) {
 }
 
 // mount builds the framework app with the middleware first and a catch-all app handler.
-func mount(framework string, m *lxs.Middleware, a *app) http.Handler {
+func mount(framework string, m *falsedoor.Middleware, a *app) http.Handler {
 	switch framework {
 	case "net/http":
 		return m.Handler(http.HandlerFunc(a.nethttp))
 	case "chi":
 		r := chi.NewRouter()
-		r.Use(lxschi.Middleware(m))
+		r.Use(falsedoorchi.Middleware(m))
 		r.HandleFunc("/*", a.nethttp)
 		r.NotFound(a.nethttp)
 		r.MethodNotAllowed(a.nethttp)
 		return r
 	case "gin":
 		r := gin.New()
-		r.Use(lxsgin.Middleware(m))
+		r.Use(falsedoorgin.Middleware(m))
 		r.NoRoute(func(c *gin.Context) {
 			a.record(c.Request)
 			c.String(http.StatusOK, "app")
@@ -85,7 +85,7 @@ func mount(framework string, m *lxs.Middleware, a *app) http.Handler {
 	case "echo":
 		e := echo.New()
 		e.HideBanner, e.HidePort = true, true
-		e.Pre(lxsecho.Middleware(m))
+		e.Pre(falsedoorecho.Middleware(m))
 		h := func(c echo.Context) error {
 			a.record(c.Request())
 			return c.String(http.StatusOK, "app")
@@ -195,8 +195,8 @@ func checkHeaders(where string, actual http.Header, expected HeaderAssertions, p
 	}
 }
 
-func buildConfig(v *Vector, runDir string) lxs.Config {
-	cfg := lxs.Config{
+func buildConfig(v *Vector, runDir string) falsedoor.Config {
+	cfg := falsedoor.Config{
 		RunDir:    runDir,
 		Mode:      v.Config.Mode,
 		Allowlist: v.Config.Allowlist,
@@ -214,9 +214,9 @@ func buildConfig(v *Vector, runDir string) lxs.Config {
 	}
 	for _, d := range v.Config.Decoys {
 		if d.Prefix {
-			cfg.Decoys = append(cfg.Decoys, lxs.Decoy{Type: "web-admin", Path: d.Path, ID: d.ID})
+			cfg.Decoys = append(cfg.Decoys, falsedoor.Decoy{Type: "web-admin", Path: d.Path, ID: d.ID})
 		} else {
-			cfg.Decoys = append(cfg.Decoys, lxs.Decoy{Type: "web-bait", Path: d.Path, ID: d.ID, Template: "dotenv"})
+			cfg.Decoys = append(cfg.Decoys, falsedoor.Decoy{Type: "web-bait", Path: d.Path, ID: d.ID, Template: "dotenv"})
 		}
 	}
 	return cfg
@@ -224,19 +224,19 @@ func buildConfig(v *Vector, runDir string) lxs.Config {
 
 // RunVector runs one vector against one framework and returns the mismatches (empty = pass).
 func RunVector(v *Vector, framework string) (problems []string, err error) {
-	runDir, err := os.MkdirTemp("", "lxs-conf-")
+	runDir, err := os.MkdirTemp("", "falsedoor-conf-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(runDir)
-	agent, err := lxstest.StartFakeAgent(lxstest.Options{
+	agent, err := falsedoortest.StartFakeAgent(falsedoortest.Options{
 		RunDir: runDir, FakeDecoy: true, Blocklist: v.Policy.Blocklist, Allowlist: v.Policy.Allowlist,
 	})
 	if err != nil {
 		return nil, err
 	}
 	defer agent.Close()
-	m, err := lxs.New(buildConfig(v, runDir))
+	m, err := falsedoor.New(buildConfig(v, runDir))
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}

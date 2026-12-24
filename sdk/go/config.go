@@ -1,4 +1,4 @@
-package lxs
+package falsedoor
 
 import (
 	"fmt"
@@ -10,13 +10,13 @@ import (
 	"time"
 )
 
-// Config configures the middleware. The fields mirror lxs.yaml (see sdk/lxs/schema/lxs.schema.json)
-// and the Node SDK's options; LoadYAML in package lxsyaml fills it from a file.
+// Config configures the middleware. The fields mirror falsedoor.yaml (see sdk/falsedoor/schema/falsedoor.schema.json)
+// and the Node SDK's options; LoadYAML in package falsedooryaml fills it from a file.
 type Config struct {
 	// Mode is "enforce" (default) or "monitor". Monitor never blocks; decoys work in both modes.
 	Mode string
 	// RunDir holds the sidecar sockets (<RunDir>/web/web.sock, <RunDir>/agent/agent.sock).
-	// Default: $LXS_RUN_DIR, else /run/lxs.
+	// Default: $FALSEDOOR_RUN_DIR, else /run/falsedoor.
 	RunDir string
 	// TrustProxy says how to read X-Forwarded-For:
 	//   - nil or false: ignore it, the client is the TCP peer (default);
@@ -27,10 +27,10 @@ type Config struct {
 	// Allowlist: clients (CIDRs or addresses) that are never blocked and never routed to decoys.
 	// A /0 entry is rejected (E_OPTIONS).
 	Allowlist []string
-	// Disabled turns the middleware into a no-op. LXS_DISABLED=1 does the same.
+	// Disabled turns the middleware into a no-op. FALSEDOOR_DISABLED=1 does the same.
 	Disabled bool
 	// Decoys declared for this service. Only web-admin and web-bait decoys affect the middleware;
-	// network decoys (ssh, redis, postgres) are accepted so a whole lxs.yaml loads.
+	// network decoys (ssh, redis, postgres) are accepted so a whole falsedoor.yaml loads.
 	Decoys []Decoy
 	// Assets: paths whose access by a watchlisted client is reported (asset.access signals).
 	Assets []Asset
@@ -47,7 +47,7 @@ type Config struct {
 	DecoyTimeout time.Duration
 }
 
-// Decoy is one entry of lxs.yaml's decoys list.
+// Decoy is one entry of falsedoor.yaml's decoys list.
 type Decoy struct {
 	// Type is "web-admin", "web-bait", "ssh", "redis" or "postgres".
 	Type string
@@ -320,21 +320,21 @@ func resolveConfig(c Config) (*resolvedConfig, error) {
 	}
 	hops, proxies, issues := optionIssues(c.Mode, c.TrustProxy, c.Allowlist)
 	if len(issues) > 0 {
-		return nil, configErr("E_OPTIONS", "invalid LXS options: "+joinIssues(issues, " ")+".", "")
+		return nil, configErr("E_OPTIONS", "invalid Falsedoor options: "+joinIssues(issues, " ")+".", "")
 	}
 
 	runDir := c.RunDir
 	if runDir == "" {
-		runDir = os.Getenv("LXS_RUN_DIR")
+		runDir = os.Getenv("FALSEDOOR_RUN_DIR")
 	}
 	if runDir == "" {
-		runDir = "/run/lxs"
+		runDir = "/run/falsedoor"
 	}
 
 	rc := &resolvedConfig{
 		enforce:  mode == "enforce",
 		runDir:   runDir,
-		disabled: c.Disabled || os.Getenv("LXS_DISABLED") == "1",
+		disabled: c.Disabled || os.Getenv("FALSEDOOR_DISABLED") == "1",
 		hops:     hops,
 		allow:    buildIPSet(c.Allowlist, false),
 		logger:   c.Logger,

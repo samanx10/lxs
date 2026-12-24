@@ -1,4 +1,4 @@
-# LXS bundled common-credentials list (classic default / weak logins).
+# Falsedoor bundled common-credentials list (classic default / weak logins).
 # Lines are either a bare password or a "user/password" pair. '#' starts a comment.
 # Passwords that match here may be stored in clear text; everything else is masked + salted-hashed.
 admin

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * demo.mjs — brings the whole LXS demo up, in order, and checks each step.
+ * demo.mjs — brings the whole Falsedoor demo up, in order, and checks each step.
  *
  *   node scripts/demo.mjs up        build images, start everything, verify the chain
  *   node scripts/demo.mjs status    what is running and healthy
@@ -29,11 +29,11 @@ const DEV_KEY = 'ds_dev_0000000000000000000000000000000000000000';
 // Both processes must get the same value or every scenario click 401s while
 // /health still reports healthy. Override with ATTACKER_API_TOKEN.
 const ATTACKER_TOKEN = process.env.ATTACKER_API_TOKEN ?? 'demo-local-attacker-control-token';
-const DEMO_EMAIL = process.env.LXS_DEMO_EMAIL ?? 'demo@lxs.dev';
+const DEMO_EMAIL = process.env.FALSEDOOR_DEMO_EMAIL ?? 'demo@falsedoor.example';
 // Log in by email by default: it is unique and survives DB volumes that predate the
-// `demo-analyst` username. LXS_DEMO_USERNAME still overrides the login identifier.
-const DEMO_LOGIN = process.env.LXS_DEMO_USERNAME ?? DEMO_EMAIL;
-const DEMO_PASSWORD = process.env.LXS_DEMO_PASSWORD ?? 'demo1234';
+// `demo-analyst` username. FALSEDOOR_DEMO_USERNAME still overrides the login identifier.
+const DEMO_LOGIN = process.env.FALSEDOOR_DEMO_USERNAME ?? DEMO_EMAIL;
+const DEMO_PASSWORD = process.env.FALSEDOOR_DEMO_PASSWORD ?? 'demo1234';
 const WIN = process.platform === 'win32';
 const npm = WIN ? 'npm.cmd' : 'npm';
 const pnpm = WIN ? 'pnpm.cmd' : 'pnpm';
@@ -172,15 +172,15 @@ let auth = { headers: {} };
 const dockerUp = () => run('docker', ['info'], { quiet: true }).status === 0;
 
 /**
- * Environment for the dashboard. LXS_* are read per request by app/api/config/route.js,
+ * Environment for the dashboard. FALSEDOOR_* are read per request by app/api/config/route.js,
  * so they work the same whether the build happened here or on a CI box. The
  * NEXT_PUBLIC_* twins are the pre-boot defaults baked into the bundle.
  */
 const dashEnv = () => ({
-  LXS_API_URL: API,
-  LXS_PROJECT_ID: process.env.LXS_PROJECT_ID ?? '',
+  FALSEDOOR_API_URL: API,
+  FALSEDOOR_PROJECT_ID: process.env.FALSEDOOR_PROJECT_ID ?? '',
   NEXT_PUBLIC_API_URL: API,
-  NEXT_PUBLIC_PROJECT_ID: process.env.LXS_PROJECT_ID ?? '',
+  NEXT_PUBLIC_PROJECT_ID: process.env.FALSEDOOR_PROJECT_ID ?? '',
 });
 
 /** True when the Postgres container actually publishes 5432 to the host. */
@@ -193,7 +193,7 @@ function hostPortBound() {
 
 /** Keep a user's Settings-created key while making this local demo point at its API. */
 function configureAgentEnv() {
-  const envFile = join(EXAMPLE, '.env.lxs');
+  const envFile = join(EXAMPLE, '.env.falsedoor');
   const lines = existsSync(envFile) ? readFileSync(envFile, 'utf8').split(/\r?\n/) : [];
   const getEnvValue = (name) => {
     const line = lines.find((entry) => entry.startsWith(`${name}=`));
@@ -205,11 +205,15 @@ function configureAgentEnv() {
     else if (force || !lines[i].slice(name.length + 1).trim()) lines[i] = `${name}=${value}`;
   };
 
-  const existingKey = getEnvValue('LXS_INGEST_KEY');
+  const existingKey = getEnvValue('FALSEDOOR_INGEST_KEY');
   const key = existingKey || DEV_KEY;
-  set('LXS_INGEST_KEY', key);
+  set('FALSEDOOR_INGEST_KEY', key);
   const apiPort = new URL(API).port || '8081';
-  set('LXS_ENDPOINT', process.env.LXS_ENDPOINT ?? `http://host.docker.internal:${apiPort}`, true);
+  set(
+    'FALSEDOOR_ENDPOINT',
+    process.env.FALSEDOOR_ENDPOINT ?? `http://host.docker.internal:${apiPort}`,
+    true,
+  );
   writeFileSync(envFile, `${lines.filter((line, i) => line || i < lines.length - 1).join('\n')}\n`);
   return { key, isCustomKey: key !== DEV_KEY };
 }
@@ -234,7 +238,7 @@ async function resolveProject() {
     return null;
   }
   auth = { headers: { cookie: session } };
-  if (process.env.LXS_PROJECT_ID) return process.env.LXS_PROJECT_ID;
+  if (process.env.FALSEDOOR_PROJECT_ID) return process.env.FALSEDOOR_PROJECT_ID;
   const r = await fetch(`${API}/v1/projects`, auth).catch(() => null);
   if (!r?.ok) {
     fail(
@@ -250,7 +254,7 @@ async function resolveProject() {
 // ------------------------------------------------------------------ up
 
 async function up() {
-  console.log(`${C.b}LXS demo${C.r}`);
+  console.log(`${C.b}Falsedoor demo${C.r}`);
 
   step('Checking Docker');
   if (!dockerUp()) {
@@ -265,7 +269,7 @@ async function up() {
   // "the container is running". A container that lost its port binding (a stale
   // stack held 5432 when it first started) is healthy inside and useless outside,
   // so check the binding and recreate once if it is missing.
-  const pgUser = process.env.POSTGRES_USER ?? 'lxs';
+  const pgUser = process.env.POSTGRES_USER ?? 'falsedoor';
   const pgReachable = () =>
     run(
       'docker',
@@ -289,8 +293,8 @@ async function up() {
     writeFileSync(join(ROOT, '.env'), readFileSync(join(ROOT, '.env.example'), 'utf8'));
     note('.env created from .env.example');
   }
-  run(pnpm, ['--filter', '@lxs/api', 'db:migrate'], { cwd: ROOT });
-  run(pnpm, ['--filter', '@lxs/api', 'db:seed'], { cwd: ROOT });
+  run(pnpm, ['--filter', '@falsedoor/api', 'db:migrate'], { cwd: ROOT });
+  run(pnpm, ['--filter', '@falsedoor/api', 'db:seed'], { cwd: ROOT });
   let apiPort;
   try {
     apiPort = await prepareApiPort();
@@ -305,7 +309,7 @@ async function up() {
 
   step('Starting the platform API');
   if (!(await httpOk(`${API}/healthz`))) {
-    detach('api', pnpm, ['--filter', '@lxs/api', 'dev'], ROOT, { PORT: String(apiPort) });
+    detach('api', pnpm, ['--filter', '@falsedoor/api', 'dev'], ROOT, { PORT: String(apiPort) });
   }
   if (!(await waitFor(`API ready at ${API}`, () => httpOk(`${API}/readyz`), 60))) process.exit(1);
 
@@ -360,11 +364,11 @@ async function up() {
 
 // ------------------------------------------------------------- sensors
 
-/** Absolute path of the built `lxs` CLI, read from sdk/lxs/package.json "bin". */
-function lxsCliEntry() {
-  const pkgDir = join(ROOT, 'sdk/lxs');
+/** Absolute path of the built `falsedoor` CLI, read from sdk/falsedoor/package.json "bin". */
+function falsedoorCliEntry() {
+  const pkgDir = join(ROOT, 'sdk/falsedoor');
   const { bin } = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'));
-  const rel = typeof bin === 'string' ? bin : bin?.lxs;
+  const rel = typeof bin === 'string' ? bin : bin?.falsedoor;
   const entry = rel ? join(pkgDir, rel) : null;
   return entry && existsSync(entry) ? entry : null;
 }
@@ -375,11 +379,11 @@ async function sensors(projectId, customKey = false) {
     note('skipped (--no-images)');
   } else {
     const images = [
-      ['images/agent.Dockerfile', 'lxs/agent:0.1.0'],
-      ['images/decoy-web.Dockerfile', 'lxs/decoy-web:0.1.0'],
-      ['images/cowrie-personas.Dockerfile', 'lxs/cowrie-personas:0.1.0'],
-      ['images/redis-decoy.Dockerfile', 'lxs/decoy-redis:0.1.0'],
-      ['images/postgres-decoy.Dockerfile', 'lxs/decoy-postgres:0.1.0'],
+      ['images/agent.Dockerfile', 'falsedoor/agent:0.1.0'],
+      ['images/decoy-web.Dockerfile', 'falsedoor/decoy-web:0.1.0'],
+      ['images/cowrie-personas.Dockerfile', 'falsedoor/cowrie-personas:0.1.0'],
+      ['images/redis-decoy.Dockerfile', 'falsedoor/decoy-redis:0.1.0'],
+      ['images/postgres-decoy.Dockerfile', 'falsedoor/decoy-postgres:0.1.0'],
     ];
     for (const [file, tag] of images) {
       note(`building ${tag}`);
@@ -392,24 +396,24 @@ async function sensors(projectId, customKey = false) {
     ok('sensor images built');
   }
 
-  step('Building the LXS CLI from the workspace sources');
-  if (run(pnpm, ['--filter', 'lxs', 'build'], { cwd: ROOT }).status !== 0) {
-    fail('LXS CLI build failed');
+  step('Building the Falsedoor CLI from the workspace sources');
+  if (run(pnpm, ['--filter', 'falsedoor', 'build'], { cwd: ROOT }).status !== 0) {
+    fail('Falsedoor CLI build failed');
     return false;
   }
 
   step('Generating the decoy stack from decoy.config.ts');
-  ok('.env.lxs key preserved and local API endpoint configured');
-  // Run the CLI entry directly instead of `npx lxs`: on a fresh clone the bin target
-  // (sdk/lxs/dist) did not exist at `pnpm install` time, so pnpm never linked
-  // examples/acme-shop/node_modules/.bin/lxs and `npx lxs` fails on Windows.
-  const cli = lxsCliEntry();
+  ok('.env.falsedoor key preserved and local API endpoint configured');
+  // Run the CLI entry directly instead of `npx falsedoor`: on a fresh clone the bin target
+  // (sdk/falsedoor/dist) did not exist at `pnpm install` time, so pnpm never linked
+  // examples/acme-shop/node_modules/.bin/falsedoor and `npx falsedoor` fails on Windows.
+  const cli = falsedoorCliEntry();
   if (!cli) {
-    fail('LXS CLI entry not found in sdk/lxs/dist — did the build step succeed?');
+    fail('Falsedoor CLI entry not found in sdk/falsedoor/dist — did the build step succeed?');
     return false;
   }
   if (run(process.execPath, [cli, 'build'], { cwd: EXAMPLE, shell: false }).status !== 0) {
-    fail('`lxs build` failed');
+    fail('`falsedoor build` failed');
     return false;
   }
 
@@ -420,15 +424,15 @@ async function sensors(projectId, customKey = false) {
     // Local demo only: lets the attacker console choose its source IP.
     // The SDK refuses to honour it when NODE_ENV=production.
     DS_DEV_SIM: '1',
-    LXS_AGENT_IMAGE: 'lxs/agent:0.1.0',
-    LXS_WEB_IMAGE: 'lxs/decoy-web:0.1.0',
-    LXS_COWRIE_IMAGE: 'lxs/cowrie-personas:0.1.0',
-    LXS_REDIS_IMAGE: 'lxs/decoy-redis:0.1.0',
-    LXS_POSTGRES_IMAGE: 'lxs/decoy-postgres:0.1.0',
+    FALSEDOOR_AGENT_IMAGE: 'falsedoor/agent:0.1.0',
+    FALSEDOOR_WEB_IMAGE: 'falsedoor/decoy-web:0.1.0',
+    FALSEDOOR_COWRIE_IMAGE: 'falsedoor/cowrie-personas:0.1.0',
+    FALSEDOOR_REDIS_IMAGE: 'falsedoor/decoy-redis:0.1.0',
+    FALSEDOOR_POSTGRES_IMAGE: 'falsedoor/decoy-postgres:0.1.0',
   };
   const r = run(
     'docker',
-    ['compose', '-f', 'docker-compose.yml', '-f', 'lxs.compose.yml', 'up', '-d', '--build'],
+    ['compose', '-f', 'docker-compose.yml', '-f', 'falsedoor.compose.yml', 'up', '-d', '--build'],
     { cwd: EXAMPLE, env: composeEnv },
   );
   if (r.status !== 0) {
@@ -436,7 +440,7 @@ async function sensors(projectId, customKey = false) {
     note('the platform and dashboard are still up — drive the demo with `pnpm demo:simulate`');
     return false;
   }
-  step('Reloading the agent with the current .env.lxs key');
+  step('Reloading the agent with the current .env.falsedoor key');
   const agentRestart = run(
     'docker',
     [
@@ -444,7 +448,7 @@ async function sensors(projectId, customKey = false) {
       '-f',
       'docker-compose.yml',
       '-f',
-      'lxs.compose.yml',
+      'falsedoor.compose.yml',
       'up',
       '-d',
       '--force-recreate',
@@ -474,7 +478,7 @@ async function sensors(projectId, customKey = false) {
           '-f',
           'docker-compose.yml',
           '-f',
-          'lxs.compose.yml',
+          'falsedoor.compose.yml',
           'logs',
           '--no-color',
           '--tail=100',
@@ -488,7 +492,7 @@ async function sensors(projectId, customKey = false) {
   );
   if (!agentRegistered) {
     fail(
-      'the agent did not register; check the ingest key and LXS_ENDPOINT in examples/acme-shop/.env.lxs',
+      'the agent did not register; check the ingest key and FALSEDOOR_ENDPOINT in examples/acme-shop/.env.falsedoor',
     );
     return false;
   }
@@ -583,7 +587,7 @@ async function attacker() {
 // -------------------------------------------------------------- status
 
 async function status() {
-  console.log(`${C.b}LXS demo — status${C.r}\n`);
+  console.log(`${C.b}Falsedoor demo — status${C.r}\n`);
   const checks = [
     [
       'Postgres',
@@ -621,7 +625,7 @@ async function status() {
 
 function down() {
   step('Stopping the decoy stack');
-  run('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'lxs.compose.yml', 'down'], {
+  run('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'falsedoor.compose.yml', 'down'], {
     cwd: EXAMPLE,
   });
   step('Stopping Postgres');

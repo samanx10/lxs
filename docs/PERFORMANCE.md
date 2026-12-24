@@ -75,8 +75,8 @@ deployed anywhere would carry the build machine's API URL.
   `{ apiUrl, projectId }` from server-side env. One build now runs against any host.
 - `lib/config.js` — fetches it once on boot; build-time values survive only as the
   pre-boot default. `lib/core.js` uses a `coreUrl()` getter instead of a `CORE` constant.
-- `CORS_ORIGINS` default now includes `:3010`, and the demo passes `LXS_API_URL` /
-  `LXS_PROJECT_ID` as runtime env.
+- `CORS_ORIGINS` default now includes `:3010`, and the demo passes `FALSEDOOR_API_URL` /
+  `FALSEDOOR_PROJECT_ID` as runtime env.
 
 **Status: done.** `/api/config` returns the live project UUID, the dashboard calls the real
 project, and the badge reads **Live** rather than *Demo data*.
@@ -248,7 +248,7 @@ the shared dev DB), no LLM key. "Before" is `main` at `bb020ce`; "after" is stre
 
 Ranges, not single numbers: the probe and its "queue empty" and "busy" columns were added
 part-way through, so not every run has every column. `/metrics` agreed with the job table on
-the after runs (`lxs_worker_job_duration_seconds` delta 1.54–2.38 s vs 1.57–2.41 s busy).
+the after runs (`falsedoor_worker_job_duration_seconds` delta 1.54–2.38 s vs 1.57–2.41 s busy).
 
 How to read it:
 
@@ -298,7 +298,7 @@ with the server under test, and repeated runs moved by 10 to 50 %. Read the numb
 magnitude, not as a spec sheet. Linux CI hardware will give different absolutes.
 
 **Method.** A non-decoy route (`GET /api/products?page=2`, small JSON answer, no I/O) is served
-four ways: Go `net/http` bare, Go `net/http` behind `lxs.Handler`, Node Express bare, Node Express
+four ways: Go `net/http` bare, Go `net/http` behind `falsedoor.Handler`, Node Express bare, Node Express
 behind `t.express()`. The middleware has a realistic policy loaded from a fake agent: 1000 exact
 blocklist addresses, 50 blocklist CIDRs, a 2-entry allowlist, two decoys. The client is not on
 any list, so every request walks the full pass-through path (client IP, both allowlists, the
@@ -321,9 +321,9 @@ End to end, 8 connections, two runs:
 | Server | p50 | p99 | req/s |
 | --- | --- | --- | --- |
 | Go net/http, bare | 0.215 / 0.219 ms | 0.857 / 0.870 ms | 32.0k / 31.4k |
-| Go net/http + LXS | 0.226 / 0.244 ms | 0.939 / 1.023 ms | 29.3k / 28.0k |
+| Go net/http + Falsedoor | 0.226 / 0.244 ms | 0.939 / 1.023 ms | 29.3k / 28.0k |
 | Node Express, bare | 1.667 / 1.545 ms | 8.014 / 7.025 ms | 4.0k / 4.4k |
-| Node Express + LXS | 1.564 / 1.559 ms | 6.897 / 7.221 ms | 4.4k / 4.3k |
+| Node Express + Falsedoor | 1.564 / 1.559 ms | 6.897 / 7.221 ms | 4.4k / 4.3k |
 
 In process, per request:
 
@@ -333,7 +333,7 @@ In process, per request:
 | Node `express()` middleware | 5.4 to 10.8 µs (2.1 µs with no blocklist CIDRs) | n/a |
 
 A single-connection run (unloaded latency) put all four at 0.13 to 0.27 ms p50; the differences
-there were inside the noise (the Go bare/with-LXS order even flipped between runs).
+there were inside the noise (the Go bare/with-Falsedoor order even flipped between runs).
 
 ### What it means
 

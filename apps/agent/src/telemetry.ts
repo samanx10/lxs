@@ -50,7 +50,8 @@ export interface Logger {
 }
 
 export function createLogger(opts: { level?: Level; write?: (line: string) => void } = {}): Logger {
-  const min = ORDER[opts.level ?? (process.env.LXS_LOG_LEVEL as Level | undefined) ?? 'info'] ?? 20;
+  const min =
+    ORDER[opts.level ?? (process.env.FALSEDOOR_LOG_LEVEL as Level | undefined) ?? 'info'] ?? 20;
   const write = opts.write ?? ((l: string) => process.stderr.write(`${l}\n`));
   const emit = (level: Level, msg: string, f?: Record<string, unknown>): void => {
     if (ORDER[level] < min) return;

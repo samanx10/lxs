@@ -7,7 +7,7 @@
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/conformance/vectors/**",
         "$TURBO_ROOT$/conformance/schema/**",
-        "$TURBO_ROOT$/sdk/lxs/src/**"
+        "$TURBO_ROOT$/sdk/falsedoor/src/**"
       ]
     }
   }

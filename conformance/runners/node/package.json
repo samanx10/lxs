@@ -1,5 +1,5 @@
 {
-  "name": "@lxs/conformance-node",
+  "name": "@falsedoor/conformance-node",
   "version": "0.0.0",
   "private": true,
   "description": "Runs conformance/vectors against the Node middleware (Express and Fastify).",

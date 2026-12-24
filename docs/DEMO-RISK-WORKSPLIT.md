@@ -51,7 +51,7 @@ Pick one of two routes and say which in the PR:
   `HOST=127.0.0.1` for the demo. This closes "anyone on the venue network is an owner" without
   needing any UI.
 - **Add a minimal login.** A `/login` page posting to `/v1/auth/login` with the seeded
-  `demo@lxs.dev / demo1234`, plus a `/v1/me` check on boot. Put the page at
+  `demo@falsedoor.example / demo1234`, plus a `/v1/me` check on boot. Put the page at
   `apps/dashboard/app/login/page.js` and the fetch helper in a **new** `apps/dashboard/lib/auth.js`
   — both new files, so B's work on `lib/core.js` is unaffected.
 

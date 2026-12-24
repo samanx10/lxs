@@ -1,5 +1,5 @@
-import type { EventTag } from '@lxs/detection';
-import type { DecoyEvent } from '@lxs/schema';
+import type { EventTag } from '@falsedoor/detection';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { sha256hex } from '../lib/crypto.js';
 
 export interface TaggedEvent {

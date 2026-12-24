@@ -850,7 +850,7 @@ function exportIocs(iocs, fmt, number) {
       ? `[ipv4-addr:value = '${r.value}']`
       : r.type === "url"
         ? `[url:value = '${r.value}']`
-        : `[x-lxs:${r.type} = '${String(r.value).replace(/'/g, "\\'")}']`;
+        : `[x-falsedoor:${r.type} = '${String(r.value).replace(/'/g, "\\'")}']`;
   const bundle = {
     type: "bundle",
     id: `bundle--${crypto.randomUUID()}`,
@@ -955,7 +955,8 @@ function IncidentDetail() {
 
   const inc = data?.inc;
   useEffect(() => {
-    if (inc) document.title = `Incident #${inc.number} · ${SEVERITY[inc.severity]?.label} · LXS`;
+    if (inc)
+      document.title = `Incident #${inc.number} · ${SEVERITY[inc.severity]?.label} · Falsedoor`;
   }, [inc]);
 
   if (loading && !data) return <DetailSkeleton />;

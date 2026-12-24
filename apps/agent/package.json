@@ -1,5 +1,5 @@
 {
-  "name": "@lxs/agent",
+  "name": "@falsedoor/agent",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,8 +13,8 @@
     "test": "node --test --import tsx test/*.test.ts"
   },
   "dependencies": {
-    "@lxs/normalizer": "workspace:*",
-    "@lxs/schema": "workspace:*",
+    "@falsedoor/normalizer": "workspace:*",
+    "@falsedoor/schema": "workspace:*",
     "zod": "^4.1.12"
   },
   "devDependencies": {

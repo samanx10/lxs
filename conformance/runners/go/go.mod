@@ -1,11 +1,11 @@
-module github.com/samanx10/lxs/conformance/runners/go
+module github.com/samanx10/falsedoor/conformance/runners/go
 
 go 1.26.0
 
 require (
-	github.com/samanx10/lxs/sdk/go v0.0.0
-	github.com/samanx10/lxs/sdk/go/echo v0.0.0
-	github.com/samanx10/lxs/sdk/go/gin v0.0.0
+	github.com/samanx10/falsedoor/sdk/go v0.0.0
+	github.com/samanx10/falsedoor/sdk/go/echo v0.0.0
+	github.com/samanx10/falsedoor/sdk/go/gin v0.0.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/labstack/echo/v4 v4.16.6
 )
@@ -48,7 +48,7 @@ require (
 )
 
 replace (
-	github.com/samanx10/lxs/sdk/go => ../../../sdk/go
-	github.com/samanx10/lxs/sdk/go/echo => ../../../sdk/go/echo
-	github.com/samanx10/lxs/sdk/go/gin => ../../../sdk/go/gin
+	github.com/samanx10/falsedoor/sdk/go => ../../../sdk/go
+	github.com/samanx10/falsedoor/sdk/go/echo => ../../../sdk/go/echo
+	github.com/samanx10/falsedoor/sdk/go/gin => ../../../sdk/go/gin
 )

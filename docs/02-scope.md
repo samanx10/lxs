@@ -9,7 +9,7 @@
 
 | ID | Feature |
 |---|---|
-| F1 | SDK config API: `new LXS()`, `create()`, `asset()` |
+| F1 | SDK config API: `new Falsedoor()`, `create()`, `asset()` |
 | F2 | Parser CLI: `init`, `build`, `build --check` |
 | F3 | Generated sensor stack: `ds-agent`, `ds-web` (web-admin + web-bait templates), `ds-ssh` (Cowrie) with containment |
 | F4 | Runtime middleware (Express + Fastify): decoy routing, real-asset signals, block enforcement |
@@ -23,7 +23,7 @@
 | F12 | Accounts, single-owner organisation, projects, ingest key management, onboarding wizard |
 | F13 | Attack simulator (noise, opportunistic, targeted personas) and a deterministic replay mode |
 | F14 | Demo customer app ("Acme Shop": Express, real `/api/payments`) |
-| F15 | Containment self-test (`npx lxs selftest`) and the Containment panel |
+| F15 | Containment self-test (`npx falsedoor selftest`) and the Containment panel |
 
 **Essential supporting** — build after the thin slice works, in this priority order. The cut list (§11.6) removes them from the bottom up.
 
@@ -78,7 +78,7 @@ Complexity is in **focused person-hours for an AI-assisted TS developer** (S ≤
 | Feature | Purpose / why needed | How it works | Depends on | Inputs → outputs | Interacts with | Complexity |
 |---|---|---|---|---|---|---|
 | F1 SDK config API | Lets developers declare decoys in code (diagram step 2) | Typed `create(type, mount, options)` overloads validate with zod into an in-memory registry; `asset()` names sensitive real routes | Shared schema package | Declarations → `DecoySpec[]`, `AssetSpec[]` | F2, F4 | S (2 h) |
-| F2 Parser CLI | Turns declarations into deployable infrastructure (step 3) | Loads the config with `jiti`; validates; renders YAML from typed templates; writes manifest, Cowrie configs and honeytokens; deterministic output with a golden-file test | F1, image tags | Config → `lxs.compose.yml` + `.lxs/` | F3 | M (5 h) |
+| F2 Parser CLI | Turns declarations into deployable infrastructure (step 3) | Loads the config with `jiti`; validates; renders YAML from typed templates; writes manifest, Cowrie configs and honeytokens; deterministic output with a golden-file test | F1, image tags | Config → `falsedoor.compose.yml` + `.falsedoor/` | F3 | M (5 h) |
 | F3 Sensor stack | The decoys themselves, safely contained (step 4) | `ds-web` (Fastify on a Unix socket, `network_mode: none`), `ds-ssh` (Cowrie persona image on an inbound-only bridge), `ds-agent` | Docker; persona image build | Attacker traffic → JSON log lines | F4, F5 | L (Cowrie persona 4 h, web decoys 5 h, compose hardening 3 h) |
 | F4 Runtime middleware | Routes decoy paths into the container; reports known attackers touching real routes; enforces blocks | First middleware in the app; per request: blocklist check → decoy match → watchlist check → `next()`; talks only to the agent socket | F5 local socket | HTTP request → proxied stream / 403 / signal / pass-through | F3, F5 | M (6 h) |
 | F5 Agent | The only credentialed bridge to the platform (step 5) | Tails log files with offset tracking, normalises, batches with retry/backoff, registers, heartbeats, polls policy, serves a local socket API to the app | F6 endpoints | Log lines → `POST /v1/ingest`; policy → local cache | F4, F6 | L (9 h) |

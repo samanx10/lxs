@@ -11,8 +11,8 @@
 #
 # Configuration (Settings -> Secrets and variables -> Actions; environment-scoped where noted).
 # Nothing secret lives in this file or the repo.
-#   vars.API_IMAGE              image repo without tag. Default ghcr.io/<owner>/lxs-api.
-#                               For ECR: <acct>.dkr.ecr.<region>.amazonaws.com/lxs-api
+#   vars.API_IMAGE              image repo without tag. Default ghcr.io/<owner>/falsedoor-api.
+#                               For ECR: <acct>.dkr.ecr.<region>.amazonaws.com/falsedoor-api
 #   vars.AWS_REGION             needed for ECR and the ecs target
 #   vars.AWS_ROLE_ARN           IAM role trusted for this repo via GitHub OIDC (ECR push, ECS deploy)
 #   vars.DEPLOY_TARGET          ssh (default) | ecs (ecs is a TODO in deploy.sh)
@@ -45,7 +45,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  API_IMAGE: ${{ vars.API_IMAGE || format('ghcr.io/{0}/lxs-api', github.repository_owner) }}
+  API_IMAGE: ${{ vars.API_IMAGE || format('ghcr.io/{0}/falsedoor-api', github.repository_owner) }}
 
 jobs:
   build:

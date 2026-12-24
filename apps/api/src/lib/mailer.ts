@@ -144,21 +144,21 @@ export function appLink(
 
 /* ------------------------------- templates ------------------------------- */
 
-const footer = '\n\nIf you did not expect this email, you can ignore it.\n— LXS';
+const footer = '\n\nIf you did not expect this email, you can ignore it.\n— Falsedoor';
 
 export function verifyEmailMessage(to: string, link: string): MailMessage {
   return {
     to,
-    subject: 'Verify your LXS email address',
-    text: `Confirm this address to finish setting up your LXS account:\n\n${link}\n\nThe link works once and expires in 24 hours.${footer}`,
+    subject: 'Verify your Falsedoor email address',
+    text: `Confirm this address to finish setting up your Falsedoor account:\n\n${link}\n\nThe link works once and expires in 24 hours.${footer}`,
   };
 }
 
 export function resetPasswordMessage(to: string, link: string): MailMessage {
   return {
     to,
-    subject: 'Reset your LXS password',
-    text: `Someone asked to reset the password for this LXS account. To choose a new one, open:\n\n${link}\n\nThe link works once and expires in 30 minutes. Resetting signs out every other session.${footer}`,
+    subject: 'Reset your Falsedoor password',
+    text: `Someone asked to reset the password for this Falsedoor account. To choose a new one, open:\n\n${link}\n\nThe link works once and expires in 30 minutes. Resetting signs out every other session.${footer}`,
   };
 }
 
@@ -169,7 +169,7 @@ export function inviteMessage(
 ): MailMessage {
   return {
     to,
-    subject: `You're invited to ${opts.orgName} on LXS`,
-    text: `${opts.inviter} invited you to join ${opts.orgName} on LXS as ${/^[aeiou]/.test(opts.role) ? 'an' : 'a'} ${opts.role}.\n\nAccept the invitation:\n\n${link}\n\nThe link expires in 7 days.${footer}`,
+    subject: `You're invited to ${opts.orgName} on Falsedoor`,
+    text: `${opts.inviter} invited you to join ${opts.orgName} on Falsedoor as ${/^[aeiou]/.test(opts.role) ? 'an' : 'a'} ${opts.role}.\n\nAccept the invitation:\n\n${link}\n\nThe link expires in 7 days.${footer}`,
   };
 }

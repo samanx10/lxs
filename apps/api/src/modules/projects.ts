@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { isIP } from 'node:net';
-import type { Overview } from '@lxs/schema';
+import type { Overview } from '@falsedoor/schema';
 import { and, asc, desc, sql as dsql, eq, inArray, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';

@@ -2,8 +2,8 @@
  * Set an organization's plan (lib/plans.ts). Plans are config, not billing, and there is
  * deliberately no UI or API for this.
  *
- *   pnpm --filter @lxs/api db:set-plan list
- *   pnpm --filter @lxs/api db:set-plan set <org-slug|org-id> <free|team|custom>
+ *   pnpm --filter @falsedoor/api db:set-plan list
+ *   pnpm --filter @falsedoor/api db:set-plan set <org-slug|org-id> <free|team|custom>
  *
  * The new retention applies at the next nightly purge; the caps apply to the next project
  * or key created. Moving to a plan with a shorter retention deletes older events then.

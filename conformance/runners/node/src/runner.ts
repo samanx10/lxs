@@ -1,6 +1,6 @@
 // Node conformance runner: drives the real Express / Fastify middleware with each vector, against a
 // fake agent (policy) and a fake decoy on the same sockets the real sidecars use (named pipes on
-// Windows, Unix sockets elsewhere: see sdk/lxs/src/socket.ts).
+// Windows, Unix sockets elsewhere: see sdk/falsedoor/src/socket.ts).
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -9,8 +9,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import Fastify from 'fastify';
-import { LXS } from '../../../../sdk/lxs/src/index.js';
-import { type FakeAgent, startFakeAgent } from '../../../../sdk/lxs/src/testing.js';
+import { Falsedoor } from '../../../../sdk/falsedoor/src/index.js';
+import { type FakeAgent, startFakeAgent } from '../../../../sdk/falsedoor/src/testing.js';
 
 export type Framework = 'express' | 'fastify';
 export const FRAMEWORKS: readonly Framework[] = ['express', 'fastify'];
@@ -102,7 +102,7 @@ interface App {
   close(): Promise<void>;
 }
 
-async function startExpress(t: LXS): Promise<App> {
+async function startExpress(t: Falsedoor): Promise<App> {
   const seen: SeenByApp[] = [];
   const app = express();
   app.use(t.express());
@@ -131,7 +131,7 @@ async function startExpress(t: LXS): Promise<App> {
   };
 }
 
-async function startFastify(t: LXS): Promise<App> {
+async function startFastify(t: Falsedoor): Promise<App> {
   const seen: SeenByApp[] = [];
   const app = Fastify({
     logger: false,
@@ -212,8 +212,8 @@ async function waitFor(cond: () => boolean, ms: number): Promise<void> {
 
 const quietLogger = { warn: () => undefined, error: () => undefined };
 
-function buildLXS(v: Vector, runDir: string): LXS {
-  const t = new LXS({
+function buildFalsedoor(v: Vector, runDir: string): Falsedoor {
+  const t = new Falsedoor({
     runDir,
     mode: v.config.mode,
     trustProxy: v.config.trustProxy,
@@ -252,14 +252,14 @@ function checkHeaders(
 
 /** Runs one vector against one framework; returns a list of mismatches (empty = pass). */
 export async function runVector(v: Vector, framework: Framework): Promise<string[]> {
-  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lxs-conf-'));
+  const runDir = fs.mkdtempSync(path.join(os.tmpdir(), 'falsedoor-conf-'));
   const agent: FakeAgent = await startFakeAgent({
     runDir,
     fakeDecoy: true,
     blocklist: v.policy.blocklist,
     allowlist: v.policy.allowlist,
   });
-  const t = buildLXS(v, runDir);
+  const t = buildFalsedoor(v, runDir);
   let app: App | null = null;
   try {
     app = framework === 'express' ? await startExpress(t) : await startFastify(t);

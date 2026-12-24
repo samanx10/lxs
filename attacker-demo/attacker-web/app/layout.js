@@ -1,6 +1,6 @@
 export const metadata = {
-  title: '⚡ Attacker Console — LXS demo',
-  description: 'Stage prop: fires real attacks at the LXS honeypots for the demo.',
+  title: '⚡ Attacker Console — Falsedoor demo',
+  description: 'Stage prop: fires real attacks at the Falsedoor honeypots for the demo.',
 };
 
 export default function RootLayout({ children }) {

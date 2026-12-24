@@ -7,7 +7,7 @@ import type { MintedToken } from './mint.js';
  * honeytokens and server-made nonces, and every dynamic value in HTML still goes through esc().
  *
  * Each skin is a plausible lookalike of a product's *structure* (element ids, class names, form field
- * names, asset paths, headers): the CSS and copy are written for LXS, and no vendor logo or stylesheet
+ * names, asset paths, headers): the CSS and copy are written for Falsedoor, and no vendor logo or stylesheet
  * is reproduced.
  */
 const ESC: Record<string, string> = {

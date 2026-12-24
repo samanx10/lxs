@@ -2,10 +2,10 @@
 """Small, bounded RESP2 decoy. It never persists data or performs external actions."""
 import datetime, json, os, socket, socketserver, threading
 
-DECOY = os.getenv('LXS_DECOY_ID', 'redis-decoy')
-SEED = os.getenv('LXS_REDIS_SEED', 'finance')
-REQUIRE = os.getenv('LXS_REDIS_REQUIRE_PASSWORD') == '1'
-LOG = "/var/log/lxs/redis.jsonl"
+DECOY = os.getenv('FALSEDOOR_DECOY_ID', 'redis-decoy')
+SEED = os.getenv('FALSEDOOR_REDIS_SEED', 'finance')
+REQUIRE = os.getenv('FALSEDOOR_REDIS_REQUIRE_PASSWORD') == '1'
+LOG = "/var/log/falsedoor/redis.jsonl"
 LOCK = threading.Lock()
 LIMIT = 20000
 try:
@@ -58,7 +58,7 @@ class Handler(socketserver.StreamRequestHandler):
                 safe=cmd
             else: safe=cmd
             if cmd == 'AUTH':
-                authed = len(args) >= 2 and args[-1] in ('lxs_fake_only','redis_fake_only')
+                authed = len(args) >= 2 and args[-1] in ('readonly','redis_fake_only')
                 log(self.client_address[0], self.client_address[1], 'AUTH', 'success' if authed else 'failure')
                 self.wfile.write(b'+OK\r\n' if authed else b'-ERR invalid password\r\n'); continue
             if not authed:

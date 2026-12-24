@@ -426,7 +426,7 @@ export default function Page() {
                     </pre>
                   </details>
                 ) : null}
-                {httpResult.blocked && <Banner text="⛔ BLOCKED BY LXS" />}
+                {httpResult.blocked && <Banner text="⛔ BLOCKED BY Falsedoor" />}
               </div>
             )}
             {!httpResult && (

@@ -143,7 +143,7 @@ export const isSlackResponseUrl = (u: string | null): u is string => {
   }
 };
 
-const STATUS_BLOCK_ID = 'lxs_response_status';
+const STATUS_BLOCK_ID = 'falsedoor_response_status';
 
 /** The original alert with its response buttons replaced by a status line (+ next action). */
 export function updatedMessage(
@@ -289,7 +289,7 @@ async function resolveMember(
   if (!userId)
     return {
       error:
-        'Your Slack account is not linked to an LXS member of this project. Ask an owner to link it in Settings → Response.',
+        'Your Slack account is not linked to a Falsedoor member of this project. Ask an owner to link it in Settings → Response.',
     };
   const [m] = await db
     .select({ role: memberships.role, disabledAt: organizations.disabledAt })
@@ -297,8 +297,8 @@ async function resolveMember(
     .innerJoin(organizations, eq(organizations.id, memberships.orgId))
     .where(and(eq(memberships.orgId, orgId), eq(memberships.userId, userId)))
     .limit(1);
-  if (!m) return { error: 'You are not a member of this LXS project.' };
-  if (m.disabledAt) return { error: 'This LXS organization is disabled.' };
+  if (!m) return { error: 'You are not a member of this Falsedoor project.' };
+  if (m.disabledAt) return { error: 'This Falsedoor organization is disabled.' };
   return { userId, role: m.role as Role, via };
 }
 
@@ -396,7 +396,7 @@ export async function slackIntegrationRoutes(app: FastifyInstance): Promise<void
       .where(and(eq(incidents.id, action.value.i), eq(incidents.projectId, integration.projectId)))
       .limit(1);
     if (!row) {
-      respond(ephemeral('LXS: that incident no longer exists in this project.'));
+      respond(ephemeral('Falsedoor: that incident no longer exists in this project.'));
       return done();
     }
     const { incident, project } = row;
@@ -421,7 +421,7 @@ export async function slackIntegrationRoutes(app: FastifyInstance): Promise<void
         metadata: { ...slackMeta, action: action.actionId, reason: member.error },
         req,
       });
-      respond(ephemeral(`LXS: ${member.error}`));
+      respond(ephemeral(`Falsedoor: ${member.error}`));
       return done();
     }
     if (!roleAtLeast(member.role, 'analyst')) {
@@ -436,7 +436,7 @@ export async function slackIntegrationRoutes(app: FastifyInstance): Promise<void
         metadata: { ...slackMeta, action: action.actionId, reason: 'insufficient_role' },
         req,
       });
-      respond(ephemeral('LXS: blocking needs the analyst role in this project.'));
+      respond(ephemeral('Falsedoor: blocking needs the analyst role in this project.'));
       return done();
     }
     const who = `<@${action.user.id}>`;
@@ -455,7 +455,7 @@ export async function slackIntegrationRoutes(app: FastifyInstance): Promise<void
         allowPrivate: pol?.allowPrivate ?? false,
       });
       if (!guard.ok) {
-        respond(ephemeral(`LXS: not blocked (${guard.reason.replace(/_/g, ' ')}).`));
+        respond(ephemeral(`Falsedoor: not blocked (${guard.reason.replace(/_/g, ' ')}).`));
         return done();
       }
       let res: Awaited<ReturnType<typeof blockIp>>;
@@ -472,7 +472,9 @@ export async function slackIntegrationRoutes(app: FastifyInstance): Promise<void
           { source: 'slack', audit: auditMeta },
         );
       } catch (err) {
-        respond(ephemeral(`LXS: could not block: ${err instanceof Error ? err.message : 'error'}`));
+        respond(
+          ephemeral(`Falsedoor: could not block: ${err instanceof Error ? err.message : 'error'}`),
+        );
         return done();
       }
       await db.execute(
@@ -495,7 +497,7 @@ export async function slackIntegrationRoutes(app: FastifyInstance): Promise<void
           audit: auditMeta,
         });
       } catch {
-        respond(ephemeral('LXS: that block is no longer active.'));
+        respond(ephemeral('Falsedoor: that block is no longer active.'));
         return done();
       }
       await db.execute(

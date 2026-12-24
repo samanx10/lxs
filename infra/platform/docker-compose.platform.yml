@@ -1,4 +1,4 @@
-# LXS platform: Postgres 16 + API (+ optional Caddy TLS front).
+# Falsedoor platform: Postgres 16 + API (+ optional Caddy TLS front).
 #
 #   docker compose -f infra/platform/docker-compose.platform.yml up -d postgres     # DB only (local dev)
 #   docker compose -f infra/platform/docker-compose.platform.yml up -d --build      # DB + API
@@ -6,16 +6,16 @@
 #
 # Variables are read from the shell or from a .env file next to this compose file / at the repo root
 # (pass --env-file .env). Every variable has a dev default except where noted.
-name: lxs-platform
+name: falsedoor-platform
 
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-lxs}
-      POSTGRES_DB: ${POSTGRES_DB:-lxs}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lxs}
+      POSTGRES_USER: ${POSTGRES_USER:-falsedoor}
+      POSTGRES_DB: ${POSTGRES_DB:-falsedoor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-falsedoor}
     ports:
       # Published for local dev. In production bind to loopback or remove this line.
       - "${POSTGRES_BIND:-127.0.0.1}:${POSTGRES_PORT:-5432}:5432"
@@ -40,7 +40,7 @@ services:
       ROLE: ${ROLE:-all}
       NODE_ENV: ${NODE_ENV:-development}
       PORT: "8080"
-      DATABASE_URL: postgres://${POSTGRES_USER:-lxs}:${POSTGRES_PASSWORD:-lxs}@postgres:5432/${POSTGRES_DB:-lxs}
+      DATABASE_URL: postgres://${POSTGRES_USER:-falsedoor}:${POSTGRES_PASSWORD:-falsedoor}@postgres:5432/${POSTGRES_DB:-falsedoor}
       SESSION_SECRET: ${SESSION_SECRET:-dev-only-session-secret-change-me}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-only-encryption-key-change-me}
       DASHBOARD_URL: ${DASHBOARD_URL:-http://localhost:3000}

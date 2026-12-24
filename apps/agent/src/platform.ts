@@ -44,7 +44,7 @@ export class PlatformClient {
   private headers(extra?: Record<string, string>): Record<string, string> {
     return {
       authorization: `Bearer ${this.key}`,
-      'user-agent': `lxs-agent/${AGENT_VERSION} (sdk ${this.sdkVersion})`,
+      'user-agent': `falsedoor-agent/${AGENT_VERSION} (sdk ${this.sdkVersion})`,
       accept: 'application/json',
       ...extra,
     };

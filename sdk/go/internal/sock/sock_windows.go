@@ -23,7 +23,7 @@ import (
 
 func path(runDir, name string) string {
 	h := sha1.Sum([]byte(runDir))
-	return `\\.\pipe\lxs-` + hex.EncodeToString(h[:])[:8] + "-" + name
+	return `\\.\pipe\falsedoor-` + hex.EncodeToString(h[:])[:8] + "-" + name
 }
 
 // RunDirPresent is always true on Windows: the pipes do not live in the run directory.

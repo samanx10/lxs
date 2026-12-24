@@ -7,15 +7,15 @@
 # Env:
 #   ADMIN_DATABASE_URL  required. A role that may CREATE/DROP DATABASE, pointed at a maintenance
 #                       DB (postgres). Use a staging/scratch server, not production, if you can.
-#   BACKUP_DIR          where to find the latest lxs-*.dump (default /var/backups/lxs)
+#   BACKUP_DIR          where to find the latest falsedoor-*.dump (default /var/backups/falsedoor)
 #   BACKUP_S3_URI       if set and no local dump exists, the newest object there is downloaded
-#   RESTORE_DB          scratch database name (default lxs_restore_test_<epoch>)
+#   RESTORE_DB          scratch database name (default falsedoor_restore_test_<epoch>)
 #   MIN_EVENTS          fail if the restored events table has fewer rows (default 0)
 set -euo pipefail
 
 : "${ADMIN_DATABASE_URL:?ADMIN_DATABASE_URL is required}"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/lxs}"
-RESTORE_DB="${RESTORE_DB:-lxs_restore_test_$(date -u +%s)}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/falsedoor}"
+RESTORE_DB="${RESTORE_DB:-falsedoor_restore_test_$(date -u +%s)}"
 MIN_EVENTS="${MIN_EVENTS:-0}"
 [[ "$MIN_EVENTS" =~ ^[0-9]+$ ]] || { echo "restore-test: MIN_EVENTS must be an integer" >&2; exit 2; }
 
@@ -27,10 +27,10 @@ fi
 dump="${1:-}"
 workdir=""
 if [[ -z "$dump" ]]; then
-  dump="$(ls -1t "$BACKUP_DIR"/lxs-*.dump 2>/dev/null | head -n1 || true)"
+  dump="$(ls -1t "$BACKUP_DIR"/falsedoor-*.dump 2>/dev/null | head -n1 || true)"
 fi
 if [[ -z "$dump" && -n "${BACKUP_S3_URI:-}" ]]; then
-  key="$(aws s3 ls "${BACKUP_S3_URI%/}/" | awk '$4 ~ /^lxs-.*\.dump$/ {print $4}' | sort | tail -n1)"
+  key="$(aws s3 ls "${BACKUP_S3_URI%/}/" | awk '$4 ~ /^falsedoor-.*\.dump$/ {print $4}' | sort | tail -n1)"
   [[ -n "$key" ]] || { echo "restore-test: no dumps in $BACKUP_S3_URI" >&2; exit 1; }
   workdir="$(mktemp -d)"
   dump="$workdir/$key"

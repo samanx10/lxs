@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const exportRoot = mkdtempSync(join(tmpdir(), 'lxs-export-test-'));
+const exportRoot = mkdtempSync(join(tmpdir(), 'falsedoor-export-test-'));
 process.env.LOG_LEVEL = 'silent';
 process.env.EXPORT_DIR = exportRoot;
 process.env.CREDENTIAL_PEPPER = 'test-pepper-0123456789';
@@ -302,10 +302,13 @@ describe('data handling routes', () => {
 
     const dl = await call('GET', item.download_path, w.a.owner);
     assert.equal(dl.statusCode, 200, dl.body);
-    assert.match(String(dl.headers['content-disposition']), /attachment; filename="lxs-export-/);
+    assert.match(
+      String(dl.headers['content-disposition']),
+      /attachment; filename="falsedoor-export-/,
+    );
     const files = untar(dl.rawPayload);
     const manifest = JSON.parse(files.get('manifest.json')!.toString('utf8'));
-    assert.equal(manifest.format, 'lxs-project-export');
+    assert.equal(manifest.format, 'falsedoor-project-export');
     assert.equal(manifest.project.id, w.a.project);
     assert.equal(manifest.tables.length, ex.TABLES.length);
     assert.equal(manifest.tables.find((t: { name: string }) => t.name === 'events').rows, 1200);

@@ -1,4 +1,4 @@
-import type { StreamEventName } from '@lxs/schema';
+import type { StreamEventName } from '@falsedoor/schema';
 import { sql as rootSql } from '../db/client.js';
 
 export const STREAM_CHANNEL = 'ds_stream';

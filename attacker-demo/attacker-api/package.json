@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "LXS attacker demo — thin service that performs real SSH/HTTP attacks against the honeypots (or replays via platform in safe mode).",
+  "description": "Falsedoor attacker demo — thin service that performs real SSH/HTTP attacks against the honeypots (or replays via platform in safe mode).",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",

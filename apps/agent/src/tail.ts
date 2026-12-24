@@ -14,7 +14,7 @@ export interface TailSource {
 
 /**
  * Production telemetry (BREAKDOWN E7): `firewall.jsonl` / `auth.jsonl` in one directory, mounted
- * read-only by `lxs build` when the config declares `telemetry`. Not decoys: these become
+ * read-only by `falsedoor build` when the config declares `telemetry`. Not decoys: these become
  * prod.firewall / prod.auth events about real assets.
  */
 export function telemetryTailSources(kinds: readonly string[], dir: string): TailSource[] {

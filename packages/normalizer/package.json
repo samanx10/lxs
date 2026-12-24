@@ -1,5 +1,5 @@
 {
-  "name": "@lxs/normalizer",
+  "name": "@falsedoor/normalizer",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,7 +14,7 @@
     "test": "node --test --import tsx test/*.test.ts"
   },
   "dependencies": {
-    "@lxs/schema": "workspace:*",
+    "@falsedoor/schema": "workspace:*",
     "ulid": "^3.0.1"
   },
   "devDependencies": {

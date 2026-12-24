@@ -210,7 +210,7 @@ Content-Type: application/json
 ```http
 POST /v1/agent/register
 Authorization: Bearer ds_live_7Hk2…
-User-Agent: lxs-agent/0.1.0 (sdk 0.1.0)
+User-Agent: falsedoor-agent/0.1.0 (sdk 0.1.0)
 ```
 ```json
 {
@@ -366,7 +366,7 @@ On reconnect the server replays missed `incident.upserted` messages from a short
 All errors use RFC 9457 problem details and never echo secrets:
 
 ```json
-{ "type": "https://docs.lxs.dev/errors/rate-limited", "title": "Too many requests",
+{ "type": "https://docs.falsedoor.example/errors/rate-limited", "title": "Too many requests",
   "status": 429, "detail": "Ingest limit is 120 requests per minute for this key.",
   "instance": "/v1/ingest", "request_id": "01JC8ZB…" }
 ```

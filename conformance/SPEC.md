@@ -1,6 +1,6 @@
-# LXS middleware contract
+# Falsedoor middleware contract
 
-This is the contract every LXS middleware implements: Node (Express, Fastify, plain `node:http`),
+This is the contract every Falsedoor middleware implements: Node (Express, Fastify, plain `node:http`),
 Go (`net/http`, chi, gin, echo) and anything that follows. It is written so that you can build a
 conforming middleware from this file and `vectors/*.json`, without reading the Node source.
 
@@ -9,7 +9,7 @@ has a bug.
 
 - `vectors/*.json`: the test vectors, one file per category.
 - `schema/vector.schema.json`: the JSON Schema for those files.
-- `runners/node/`: the reference runner (`pnpm --filter @lxs/conformance-node test`).
+- `runners/node/`: the reference runner (`pnpm --filter @falsedoor/conformance-node test`).
 
 Status: **vector format v1, frozen.** Adding vectors or categories is fine. Changing a field's
 meaning or adding a required field needs a new format version and a note here.
@@ -20,7 +20,7 @@ meaning or adding a required field needs a new format version and a note here.
             internet / reverse proxy
                       │
              ┌────────▼────────┐   GET /v1/policy, POST /v1/signals
-             │  app + LXS      │──────────────────────────────────► ds-agent   <runDir>/agent/agent.sock
+             │  app + Falsedoor      │──────────────────────────────────► ds-agent   <runDir>/agent/agent.sock
              │  middleware     │
              │                 │   decoy requests (HTTP/1.1)
              │                 │──────────────────────────────────► ds-web     <runDir>/web/web.sock
@@ -28,8 +28,8 @@ meaning or adding a required field needs a new format version and a note here.
 ```
 
 The middleware runs first in the app's request pipeline, before routing, body parsing and auth.
-It talks to two sidecars over Unix sockets in a shared run directory (`runDir`, default `$LXS_RUN_DIR`
-or `/run/lxs`):
+It talks to two sidecars over Unix sockets in a shared run directory (`runDir`, default `$FALSEDOOR_RUN_DIR`
+or `/run/falsedoor`):
 
 | Socket | Peer | Used for |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ contract.)
 It has four duties. Each section below states the rules; the vectors pin the edge cases.
 
 1. **Route decoys** over the web socket (section 2.2).
-2. **Strip `x-ds-*`**: the `x-ds-` header namespace belongs to LXS (section 2.3).
+2. **Strip `x-ds-*`**: the `x-ds-` header namespace belongs to Falsedoor (section 2.3).
 3. **Derive the client IP** safely (section 2.4).
 4. **Enforce the blocklist** from the policy document (section 2.5).
 
@@ -67,13 +67,13 @@ The middleware is configured with (vector field `config`):
 | `allowlist` | list of CIDRs | Clients that are never blocked and never routed to decoys. |
 | `decoys` | list of `{id, path, prefix}` | Web decoys. `prefix: true` is a `web-admin` decoy, `false` a `web-bait` decoy. |
 
-In a real deployment these come from `lxs.yaml` (or `decoy.config.ts`); see
-`sdk/lxs/schema/lxs.schema.json`. The mapping from a config file decoy is:
+In a real deployment these come from `falsedoor.yaml` (or `decoy.config.ts`); see
+`sdk/falsedoor/schema/falsedoor.schema.json`. The mapping from a config file decoy is:
 `{type: web-admin, path}` → `{id, path, prefix: true}`, `{type: web-bait, path}` → `{id, path, prefix: false}`.
 The default id is `<type>-<slug(path)>`, where slug lowercases the path, replaces every run of
 characters outside `[a-z0-9]` with `-`, trims leading and trailing `-`, cuts to 48 characters and
 falls back to `root` (`/.env` → `web-bait-env`, `/admin` → `web-admin-admin`). An explicit `id`
-wins. `.lxs/manifest.json` lists the resolved decoys with their ids.
+wins. `.falsedoor/manifest.json` lists the resolved decoys with their ids.
 
 Config-time validation (bad CIDRs, a `/0` allowlist entry, `trustProxy: true`, reserved decoy
 paths) is the config loader's job and is not covered by these vectors: vectors only use valid configs.
@@ -133,14 +133,14 @@ answer within 10 seconds, `504`. Never fall back to the app: decoy paths must ne
 
 ### 2.3 The `x-ds-*` namespace
 
-Headers whose lower-cased name starts with `x-ds-` are LXS's. A client can send them; nothing may
+Headers whose lower-cased name starts with `x-ds-` are Falsedoor's. A client can send them; nothing may
 trust them.
 
 - On `decoy`: they are dropped and the middleware sets its own (above).
 - On `pass_through`: they are deleted from the request before the app sees it, whatever the reason
   for passing (no decoy, allowlisted, monitor mode, internal error).
 - The client address is never read from an `x-ds-*` header. (The Node SDK has a development-only
-  switch, `LXS_DEV_TRUST_SIM_HEADER=1`, refused when `NODE_ENV=production`, that reads
+  switch, `FALSEDOOR_DEV_TRUST_SIM_HEADER=1`, refused when `NODE_ENV=production`, that reads
   `x-ds-sim-ip` for the local attack simulator. Other implementations do not need it; vectors run
   with it off.)
 
@@ -373,7 +373,7 @@ A middleware conforms when every vector passes on every framework adapter it shi
 
 | Implementation | Adapters | Runner | Result |
 | --- | --- | --- | --- |
-| Node SDK (`sdk/lxs`) | Express, Fastify | `runners/node` (`pnpm --filter @lxs/conformance-node test`) | all vectors |
+| Node SDK (`sdk/falsedoor`) | Express, Fastify | `runners/node` (`pnpm --filter @falsedoor/conformance-node test`) | all vectors |
 | Go SDK (`sdk/go`) | `net/http`, chi, gin, echo | `runners/go` (`cd conformance/runners/go && go test ./...`) | all vectors (80/80 on each adapter) |
 
 The Go runner validates the vector files against `schema/vector.schema.json` by hand (standard

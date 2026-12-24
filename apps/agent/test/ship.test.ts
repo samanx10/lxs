@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import type { IngestResult } from '../src/platform.js';
 import { Shipper } from '../src/ship.js';
 import { Counters } from '../src/telemetry.js';

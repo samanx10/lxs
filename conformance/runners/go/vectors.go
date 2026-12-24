@@ -70,9 +70,9 @@ type VectorFile struct {
 	Vectors  []Vector
 }
 
-// VectorsDir is conformance/vectors, found relative to this source file, or $LXS_CONFORMANCE_VECTORS.
+// VectorsDir is conformance/vectors, found relative to this source file, or $FALSEDOOR_CONFORMANCE_VECTORS.
 func VectorsDir() string {
-	if d := os.Getenv("LXS_CONFORMANCE_VECTORS"); d != "" {
+	if d := os.Getenv("FALSEDOOR_CONFORMANCE_VECTORS"); d != "" {
 		return d
 	}
 	_, file, _, _ := runtime.Caller(0)

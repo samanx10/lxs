@@ -1,5 +1,5 @@
 /**
- * Coverage score: how much of what LXS can see and stop is actually switched on for a project.
+ * Coverage score: how much of what Falsedoor can see and stop is actually switched on for a project.
  *
  * Deterministic and explainable by construction: a fixed list of checks, each worth a fixed
  * number of points, each pass/fail from facts we can show (the decoy manifest the agent
@@ -19,7 +19,7 @@ export const NETWORK_DECOYS = ['ssh', 'postgres', 'redis'] as const;
 const isNetwork = (t: string) => (NETWORK_DECOYS as readonly string[]).includes(t);
 
 export interface CoverageFacts {
-  /** Decoy types registered by the project's agents (from the `lxs build` manifest). */
+  /** Decoy types registered by the project's agents (from the `falsedoor build` manifest). */
   decoyTypes: string[];
   /** Real (non-sample, non-test) events on web / network decoys in the last 7 days. */
   webHits7d: number;
@@ -103,7 +103,7 @@ export const CHECKS: readonly CheckDef[] = [
     why: 'Most attacks on a web app start with a scan for admin pages and leaked files. A web decoy catches that scan on your own domain, before it finds anything real.',
     fix: {
       snippet: "t.create('web-admin', '/admin');",
-      cli: 'lxs build',
+      cli: 'falsedoor build',
       text: 'Add a web-admin or web-bait decoy to decoy.config.ts, then rebuild.',
     },
     evaluate: (f) => {
@@ -124,7 +124,7 @@ export const CHECKS: readonly CheckDef[] = [
     why: 'Attackers who get past the web tier go for SSH and databases next. A network decoy shows lateral movement that a web decoy cannot see.',
     fix: {
       snippet: "t.create('ssh', 2222, { persona: 'db-backup' });",
-      cli: 'lxs build',
+      cli: 'falsedoor build',
       text: 'Add an ssh, postgres or redis decoy to decoy.config.ts, then rebuild.',
     },
     evaluate: (f) => {
@@ -142,9 +142,9 @@ export const CHECKS: readonly CheckDef[] = [
     label: 'Honeytokens planted',
     points: 15,
     title: 'Plant honeytokens',
-    why: 'A honeytoken is a fake credential that only an attacker would use. A use is the clearest proof of intent LXS can give, and it raises the incident to targeted.',
+    why: 'A honeytoken is a fake credential that only an attacker would use. A use is the clearest proof of intent Falsedoor can give, and it raises the incident to targeted.',
     fix: {
-      cli: 'lxs build',
+      cli: 'falsedoor build',
       text: 'Declare honeytokens in decoy.config.ts and rebuild; the build plants them in your bait files and the agent registers them.',
     },
     evaluate: (f) =>
@@ -159,8 +159,8 @@ export const CHECKS: readonly CheckDef[] = [
     title: 'Get the agent reporting',
     why: 'Without a live agent, decoy hits are not shipped and blocks are not applied. Everything else on this list depends on it.',
     fix: {
-      cli: 'lxs doctor',
-      text: 'Start the agent (docker compose up -d), then run lxs doctor to check the key and the connection.',
+      cli: 'falsedoor doctor',
+      text: 'Start the agent (docker compose up -d), then run falsedoor doctor to check the key and the connection.',
     },
     evaluate: (f, now) => {
       if (!f.sensors || !f.lastHeartbeatAt)
@@ -204,7 +204,7 @@ export const CHECKS: readonly CheckDef[] = [
     why: 'In monitor mode the SDK reports attackers but never blocks them, so a block from the dashboard does nothing.',
     fix: {
       snippet: "mode: 'enforce'",
-      cli: 'lxs build',
+      cli: 'falsedoor build',
       text: 'Set the mode to enforce in decoy.config.ts, then rebuild.',
     },
     evaluate: (f) => {
@@ -231,7 +231,7 @@ export const CHECKS: readonly CheckDef[] = [
     title: 'Run the containment self-test',
     why: 'The self-test proves the decoys cannot reach your network or the internet. A decoy that is not contained is a foothold, not a trap.',
     fix: {
-      cli: 'lxs selftest --report',
+      cli: 'falsedoor selftest --report',
       text: 'Run the self-test on each host and fix any failing check.',
     },
     evaluate: (f) => {

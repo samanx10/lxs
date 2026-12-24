@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { LruMap } from './lru.js';
 import type { Logger } from './telemetry.js';
 import { deterministicUlid } from './ulid.js';
@@ -92,7 +92,7 @@ function honeyReadEvents(
 
 /* ------------------------------------------------------------------ package-backed normalizer */
 
-type NormalizerModule = typeof import('@lxs/normalizer');
+type NormalizerModule = typeof import('@falsedoor/normalizer');
 
 function fromPackage(mod: NormalizerModule, opts: NormalizeOptions): LineNormalizer {
   const ctx = mod.createNormalizerContext({
@@ -273,7 +273,7 @@ function normalizeDatabaseLine(
 }
 
 /**
- * Minimal built-in normalizer used only if `@lxs/normalizer` cannot be loaded. It covers the
+ * Minimal built-in normalizer used only if `@falsedoor/normalizer` cannot be loaded. It covers the
  * events the demo needs (logins, commands, downloads, honeytoken reads) with the same field semantics.
  */
 export function createLocalNormalizer(opts: NormalizeOptions): LineNormalizer {
@@ -302,7 +302,7 @@ export function createLocalNormalizer(opts: NormalizeOptions): LineNormalizer {
     const d = typeof v === 'string' ? new Date(v) : new Date();
     return (Number.isNaN(d.getTime()) ? new Date() : d).toISOString();
   };
-  /** Same field semantics as @lxs/normalizer's normalizeTelemetry (firewall.jsonl / auth.jsonl). */
+  /** Same field semantics as @falsedoor/normalizer's normalizeTelemetry (firewall.jsonl / auth.jsonl). */
   const localTelemetry = (
     rec: Record<string, unknown>,
     hint: TelemetryKind | undefined,
@@ -564,7 +564,7 @@ export async function createNormalizer(
   log?: Logger,
 ): Promise<LineNormalizer> {
   try {
-    const mod = await import('@lxs/normalizer');
+    const mod = await import('@falsedoor/normalizer');
     if (
       typeof mod.createNormalizerContext === 'function' &&
       typeof mod.normalizeCowrie === 'function' &&

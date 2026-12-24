@@ -5,6 +5,6 @@ export default defineConfig({
   schema: './src/db/schema.ts',
   out: './src/db/migrations',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgres://lxs:lxs@localhost:5432/lxs',
+    url: process.env.DATABASE_URL ?? 'postgres://falsedoor:falsedoor@localhost:5432/falsedoor',
   },
 });

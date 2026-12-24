@@ -87,7 +87,7 @@ export function CoverageCard() {
   return (
     <Card
       title="Coverage"
-      sub="What LXS can see and stop on this project"
+      sub="What Falsedoor can see and stop on this project"
       right={
         <Button
           variant="ghost"

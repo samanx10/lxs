@@ -1,4 +1,4 @@
-# frontend.md — LXS SOC Dashboard (frontend build guide)
+# frontend.md — Falsedoor SOC Dashboard (frontend build guide)
 
 ### How to build the dashboard front end, reusing the Genesis / "healr" design system
 
@@ -22,7 +22,7 @@ The golden rule of this guide: **you are not inventing a look. You are re-skinni
 5. [The app shell (sidebar + topbar + theme)](#5-the-app-shell-sidebar--topbar--theme)
 6. [The shared component vocabulary](#6-the-shared-component-vocabulary)
 7. [The data layer (SSE store + fetch client + hooks)](#7-the-data-layer-sse-store--fetch-client--hooks)
-8. [Domain language map (healr → LXS)](#8-domain-language-map-healr--lxs)
+8. [Domain language map (healr → Falsedoor)](#8-domain-language-map-healr--falsedoor)
 9. [Page-by-page build guide](#9-page-by-page-build-guide)
 10. [The hero: Incident detail screen](#10-the-hero-incident-detail-screen)
 11. [Folder structure](#11-folder-structure)
@@ -166,7 +166,7 @@ import './globals.css';
 import Shell from '../components/Shell';
 import { ThemeProvider } from 'next-themes';
 
-export const metadata = { title: 'LXS', description: 'Deception-driven SOC dashboard powered by a honeypot network' };
+export const metadata = { title: 'Falsedoor', description: 'Deception-driven SOC dashboard powered by a honeypot network' };
 
 export default function RootLayout({ children }) {
   return (
@@ -183,7 +183,7 @@ export default function RootLayout({ children }) {
 
 **`components/Shell.jsx`** — keep the structure exactly: a `.shell` grid, an `<aside class="sidebar">` with brand + grouped nav + a footer line, and a `.main` column with a sticky topbar (breadcrumb, spacer, a status chip, the live-connection pill, the theme toggle). Change:
 
-- Brand mark letter `h` → `d`; brand label `healr` → `LXS`.
+- Brand mark letter `h` → `d`; brand label `healr` → `Falsedoor`.
 - The topbar's healr-specific `chain head <HashChip>` slot → our own small status: the per-project severity summary ("2 critical · 1 high"), or leave it empty for v1.
 - The sidebar footer `{apis.length} APIs connected` → `{decoys.length} decoys · {sensorsOnline} online`.
 - `<Connection conn={conn} />` stays as-is: it maps the store's connection state to a `Pill` (`live → "Live"`, `reconnecting → "Reconnecting"`, `offline → "Core offline"`). Perfect for us; rename "Core offline" → "Platform offline".
@@ -306,13 +306,13 @@ The net result: `Overview`, `Live feed` and `Incidents` read live from `useStore
 
 ---
 
-## 8. Domain language map (healr → LXS)
+## 8. Domain language map (healr → Falsedoor)
 
 Everything visual stays; only the words and the status vocabulary change. This table is the single source of truth for the rename.
 
 ### 8.1 Entities
 
-| healr | LXS |
+| healr | Falsedoor |
 |---|---|
 | API / tool | Decoy / sensor |
 | Call (events sharing a `callId`) | Incident (events sharing an attacker, grouped into one attack chain) |
@@ -376,7 +376,7 @@ The source Overview is a near-perfect template: a `.section-label` eyebrow + `<h
 
 Map it:
 
-| healr Overview element | LXS Overview element | Source data |
+| healr Overview element | Falsedoor Overview element | Source data |
 |---|---|---|
 | 4 metric tiles (API calls / Passed / Healed / Halts) | 4 severity tiles: **Critical**, **High**, **Noise suppressed**, **Decoys online** — pass `tone="bad"` / `"drift"` / `"halted"` / `"ok"` | `useStore().overview` |
 | "Registered APIs" panel (`.resource-row` list) | "Open targeted incidents" panel — top 5 targeted incidents as rows linking to the hero | `overview.topIncidents` |
@@ -536,7 +536,7 @@ dashboard/
 
 **Versus BREAKDOWN §6 (dashboard spec).** This guide *implements* §6. The screen list, the "first screen is the answer", the label-tabs, the "Why?" panel, the hero wireframe — all identical. Where they appear to differ, BREAKDOWN is the spec and this is the build recipe.
 
-**The PDF drift (LXS_End_to_End_Report).** The uploaded PDF (an earlier analysis) specifies the UI as `React + Vite + Tailwind, xterm.js replay, Leaflet map`, a dark SOC theme, and a hero attack-chain screen. Reasoned reconciliation:
+**The PDF drift (FALSEDOOR_End_to_End_Report).** The uploaded PDF (an earlier analysis) specifies the UI as `React + Vite + Tailwind, xterm.js replay, Leaflet map`, a dark SOC theme, and a hero attack-chain screen. Reasoned reconciliation:
 - *React + Tailwind + dark SOC theme + hero screen* — **kept**, that is exactly what this is. The theme supports light and dark via `next-themes`; default to dark for the demo (`defaultTheme="dark"` if you prefer, though the source ships `system`).
 - *Vite → Next* — **changed**, for the copy-the-reference reason above.
 - *xterm.js session replay* — **deferred to Advanced (BREAKDOWN A4).** It needs Cowrie ttylogs → asciicast wiring that is not on the MVP critical path. If P4 has spare time after the hero and queue work, it is a high-impact "wow" add; until then, the timeline in the hero screen carries the "watch the attacker" story.

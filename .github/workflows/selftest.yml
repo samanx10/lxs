@@ -1,5 +1,5 @@
 # Scheduled containment proof: bring up examples/acme-shop on a real Linux host, install the host
-# firewall rules, and run `lxs selftest` with root so the DOCKER-USER/INPUT check is counted.
+# firewall rules, and run `falsedoor selftest` with root so the DOCKER-USER/INPUT check is counted.
 #
 # Disabled until a runner exists: the job only runs when the repository variable
 # SELFTEST_ENABLED is 'true'. Setup, runner registration and what the result means:
@@ -38,8 +38,8 @@ jobs:
       contents: write # only used by the opt-in commit step
     env:
       EXAMPLE: examples/acme-shop
-      COMPOSE: docker compose -f docker-compose.yml -f lxs.compose.yml
-      IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || 'ghcr.io/lxs' }}
+      COMPOSE: docker compose -f docker-compose.yml -f falsedoor.compose.yml
+      IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || 'ghcr.io/samanx10/falsedoor' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +65,7 @@ jobs:
       - name: Install and build the SDK
         run: |
           pnpm install --frozen-lockfile
-          pnpm --filter ./sdk/lxs build
+          pnpm --filter ./sdk/falsedoor build
 
       - name: Build the images from this commit
         if: github.event_name == 'schedule' || inputs.images == 'local'
@@ -76,14 +76,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          v="$(node -p "require('./sdk/lxs/package.json').version")"
+          v="$(node -p "require('./sdk/falsedoor/package.json').version")"
           ns="$(echo "$IMAGE_NAMESPACE" | tr '[:upper:]' '[:lower:]')"
           {
-            echo "LXS_AGENT_IMAGE=$ns/agent:$v"
-            echo "LXS_WEB_IMAGE=$ns/decoy-web:$v"
-            echo "LXS_COWRIE_IMAGE=$ns/cowrie-personas:$v"
-            echo "LXS_REDIS_IMAGE=$ns/decoy-redis:$v"
-            echo "LXS_POSTGRES_IMAGE=$ns/decoy-postgres:$v"
+            echo "FALSEDOOR_AGENT_IMAGE=$ns/agent:$v"
+            echo "FALSEDOOR_WEB_IMAGE=$ns/decoy-web:$v"
+            echo "FALSEDOOR_COWRIE_IMAGE=$ns/cowrie-personas:$v"
+            echo "FALSEDOOR_REDIS_IMAGE=$ns/decoy-redis:$v"
+            echo "FALSEDOOR_POSTGRES_IMAGE=$ns/decoy-postgres:$v"
           } >> "$GITHUB_ENV"
           docker build -f examples/acme-shop/Dockerfile -t acme-shop:latest .
 
@@ -92,17 +92,17 @@ jobs:
         env:
           # Optional. Without them the agent still starts (it only needs a non-empty key and an
           # http(s) endpoint); the "agent -> platform" check is then reported as skipped.
-          SELFTEST_INGEST_KEY: ${{ secrets.LXS_SELFTEST_INGEST_KEY }}
-          SELFTEST_ENDPOINT: ${{ vars.LXS_SELFTEST_ENDPOINT }}
+          SELFTEST_INGEST_KEY: ${{ secrets.FALSEDOOR_SELFTEST_INGEST_KEY }}
+          SELFTEST_ENDPOINT: ${{ vars.FALSEDOOR_SELFTEST_ENDPOINT }}
         shell: bash
         run: |
           set -euo pipefail
           umask 077
           {
-            echo "LXS_INGEST_KEY=${SELFTEST_INGEST_KEY:-ds_live_selftest_placeholder_not_a_key}"
-            echo "LXS_ENDPOINT=${SELFTEST_ENDPOINT:-https://soc.example.invalid}"
-          } > .env.lxs
-          node ../../sdk/lxs/dist/cli/index.js build
+            echo "FALSEDOOR_INGEST_KEY=${SELFTEST_INGEST_KEY:-ds_live_selftest_placeholder_not_a_key}"
+            echo "FALSEDOOR_ENDPOINT=${SELFTEST_ENDPOINT:-https://soc.example.invalid}"
+          } > .env.falsedoor
+          node ../../sdk/falsedoor/dist/cli/index.js build
 
       - name: Start the stack
         working-directory: ${{ env.EXAMPLE }}
@@ -115,7 +115,7 @@ jobs:
           sudo -n bash infra/victim/ds-firewall.sh
           sudo -n bash infra/victim/ds-firewall.sh --check
 
-      - name: Run lxs selftest (as root, so the firewall check is counted)
+      - name: Run falsedoor selftest (as root, so the firewall check is counted)
         id: selftest
         working-directory: ${{ env.EXAMPLE }}
         shell: bash
@@ -124,7 +124,7 @@ jobs:
           date="$(date -u +%F)"
           out="$RUNNER_TEMP/selftest-$date.txt"
           {
-            echo "# lxs selftest: examples/acme-shop"
+            echo "# falsedoor selftest: examples/acme-shop"
             echo "# date:    $(date -u +%FT%TZ)"
             echo "# commit:  ${GITHUB_SHA}"
             echo "# run:     ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
@@ -133,7 +133,7 @@ jobs:
             echo "# images:  ${{ github.event_name == 'workflow_dispatch' && inputs.images || 'local' }}"
             echo
           } > "$out"
-          sudo -n env "PATH=$PATH" node ../../sdk/lxs/dist/cli/index.js selftest 2>&1 | tee -a "$out"
+          sudo -n env "PATH=$PATH" node ../../sdk/falsedoor/dist/cli/index.js selftest 2>&1 | tee -a "$out"
           status=${PIPESTATUS[0]}
           echo "date=$date" >> "$GITHUB_OUTPUT"
           echo "file=$out" >> "$GITHUB_OUTPUT"
@@ -167,5 +167,5 @@ jobs:
         working-directory: ${{ env.EXAMPLE }}
         run: |
           $COMPOSE down -v --remove-orphans || true
-          rm -f .env.lxs
-          sudo -n rm -rf .lxs/secrets || true
+          rm -f .env.falsedoor
+          sudo -n rm -rf .falsedoor/secrets || true

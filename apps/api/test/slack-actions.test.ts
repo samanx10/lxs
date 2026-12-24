@@ -67,14 +67,14 @@ describe('Slack payload helpers', () => {
 
   it('replaces the response buttons with a status line and the next action', () => {
     const m = updatedMessage(
-      [{ type: 'header' }, { type: 'actions', block_id: 'lxs_response' }],
+      [{ type: 'header' }, { type: 'actions', block_id: 'falsedoor_response' }],
       'Blocked',
       { actionId: SLACK_ACTIONS.undo, label: 'Undo block', value: '{}' },
     ) as { blocks: { type: string; block_id?: string }[]; replace_original: boolean };
     assert.equal(m.replace_original, true);
     assert.deepEqual(
       m.blocks.map((b) => b.block_id ?? b.type),
-      ['header', 'lxs_response_status', 'lxs_response'],
+      ['header', 'falsedoor_response_status', 'falsedoor_response'],
     );
   });
 
@@ -190,7 +190,9 @@ describe('POST /v1/integrations/slack/actions', () => {
         user: { id: o.user ?? 'UANALYST', username: 'sam' },
         team: { id: o.team ?? 'TAAAA' },
         response_url: 'https://hooks.slack.com/actions/TAAAA/1/xyz',
-        message: { blocks: [{ type: 'header' }, { type: 'actions', block_id: 'lxs_response' }] },
+        message: {
+          blocks: [{ type: 'header' }, { type: 'actions', block_id: 'falsedoor_response' }],
+        },
         actions: [
           {
             action_id: o.action ?? SLACK_ACTIONS.block,

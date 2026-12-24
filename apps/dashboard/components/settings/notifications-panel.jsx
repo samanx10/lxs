@@ -108,7 +108,7 @@ function ChannelRow({ channel, onTested, onDelete, onChanged }) {
             {channel.type === "slack" ? "Slack" : "Webhook"}
           </Badge>
           {channel.signed ? (
-            <Badge variant="tag" tone="neutral" title="Requests carry X-LXS-Signature">
+            <Badge variant="tag" tone="neutral" title="Requests carry X-Falsedoor-Signature">
               signed
             </Badge>
           ) : null}
@@ -361,7 +361,7 @@ export function NotificationsPanel() {
                 placeholder={
                   form.type === "slack"
                     ? "https://hooks.slack.com/services/…"
-                    : "https://hooks.example.com/lxs"
+                    : "https://hooks.example.com/falsedoor"
                 }
                 translate="no"
               />
@@ -404,7 +404,7 @@ export function NotificationsPanel() {
       >
         <p className="m-0 mb-3">
           You won't see this again. Use it to verify the{" "}
-          <span className="font-mono text-foreground">X-LXS-Signature</span> header (see
+          <span className="font-mono text-foreground">X-Falsedoor-Signature</span> header (see
           docs/ALERTS.md).
         </p>
         <div className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-muted/40 py-2 pr-2 pl-3">

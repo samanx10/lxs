@@ -3,8 +3,8 @@
  * resulting incident matches the locked expectations in scenarios.ts.
  *
  *   pnpm platform:up && pnpm db:migrate && pnpm db:seed
- *   pnpm --filter @lxs/api dev
- *   pnpm --filter @lxs/e2e test:api
+ *   pnpm --filter @falsedoor/api dev
+ *   pnpm --filter @falsedoor/e2e test:api
  *
  * Skips itself (rather than failing) when the API is not reachable, so a plain
  * `pnpm test` on a laptop without Docker stays green.

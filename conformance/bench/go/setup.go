@@ -1,4 +1,4 @@
-// Package bench measures the LXS middleware's overhead on a non-decoy route. See
+// Package bench measures the Falsedoor middleware's overhead on a non-decoy route. See
 // docs/PERFORMANCE.md, "Middleware overhead".
 package bench
 
@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
-	lxs "github.com/samanx10/lxs/sdk/go"
-	"github.com/samanx10/lxs/sdk/go/lxstest"
+	falsedoor "github.com/samanx10/falsedoor/sdk/go"
+	"github.com/samanx10/falsedoor/sdk/go/falsedoortest"
 )
 
 // Policy is the policy the fake agent serves: 1000 exact addresses and 50 CIDRs on the blocklist,
@@ -27,7 +27,7 @@ func Policy() (block, allow []string) {
 }
 
 // Decoys are two typical decoys; the benchmarked route matches neither.
-var Decoys = []lxs.Decoy{{Type: "web-admin", Path: "/admin"}, {Type: "web-bait", Path: "/.env"}}
+var Decoys = []falsedoor.Decoy{{Type: "web-admin", Path: "/admin"}, {Type: "web-bait", Path: "/.env"}}
 
 // App is the handler being protected: a small JSON answer, no I/O.
 var App = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -36,17 +36,17 @@ var App = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 })
 
 // Start starts a fake agent in a fresh run directory and a middleware that has loaded its policy.
-func Start() (m *lxs.Middleware, cleanup func(), err error) {
-	dir, err := os.MkdirTemp("", "lxs-bench-")
+func Start() (m *falsedoor.Middleware, cleanup func(), err error) {
+	dir, err := os.MkdirTemp("", "falsedoor-bench-")
 	if err != nil {
 		return nil, nil, err
 	}
 	block, allow := Policy()
-	agent, err := lxstest.StartFakeAgent(lxstest.Options{RunDir: dir, FakeDecoy: true, Blocklist: block, Allowlist: allow})
+	agent, err := falsedoortest.StartFakeAgent(falsedoortest.Options{RunDir: dir, FakeDecoy: true, Blocklist: block, Allowlist: allow})
 	if err != nil {
 		return nil, nil, err
 	}
-	m, err = lxs.New(lxs.Config{RunDir: dir, Decoys: Decoys, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	m, err = falsedoor.New(falsedoor.Config{RunDir: dir, Decoys: Decoys, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		agent.Close()
 		return nil, nil, err

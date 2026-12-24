@@ -11,7 +11,7 @@ import { processEvents } from './worker/process-events.js';
 async function main(): Promise<void> {
   const app = await buildApp();
   const log = app.log;
-  log.info({ role: env.ROLE, node_env: env.NODE_ENV }, 'LXS API starting');
+  log.info({ role: env.ROLE, node_env: env.NODE_ENV }, 'Falsedoor API starting');
 
   // Fail fast if Postgres is unreachable; apply migrations (idempotent).
   try {

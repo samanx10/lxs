@@ -3,6 +3,7 @@ import { ArrowLeft, CircleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { FalsedoorMark } from "@/components/brand";
 import { Captcha, useCaptchaConfig } from "@/components/captcha";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,8 +26,12 @@ export function PublicShell({ nav, footer, children }) {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <div className="mx-auto flex w-full max-w-[1080px] min-w-0 flex-1 flex-col px-6">
         <header className="flex h-16 shrink-0 items-center justify-between gap-4">
-          <Link href="/" className={`text-lg font-semibold text-foreground ${focusRing}`}>
-            LXS
+          <Link
+            href="/"
+            className={`flex items-center gap-1.5 text-lg font-semibold tracking-[-0.02em] text-foreground ${focusRing}`}
+          >
+            <FalsedoorMark className="size-6 text-primary" />
+            Falsedoor
           </Link>
           {nav}
         </header>
@@ -207,7 +212,7 @@ function Form({ signup }) {
         >
           <div className="flex flex-col gap-1">
             <h1 id="auth-title" className="m-0 text-2xl font-semibold tracking-[-0.01em]">
-              {signup ? "Create your account" : "Log in to LXS"}
+              {signup ? "Create your account" : "Log in to Falsedoor"}
             </h1>
             <p className="m-0 text-sm text-muted-foreground">
               {signup
@@ -316,7 +321,7 @@ function Form({ signup }) {
             </Button>
           </form>
           <p className="m-0 text-center text-sm text-muted-foreground">
-            {signup ? "Already have an account?" : "New to LXS?"}{" "}
+            {signup ? "Already have an account?" : "New to Falsedoor?"}{" "}
             <Link
               href={signup ? "/login" : "/signup"}
               className={`font-medium text-link hover:underline ${focusRing}`}

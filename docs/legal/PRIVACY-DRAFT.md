@@ -9,12 +9,12 @@ Last updated: [date]
 
 ## Who we are
 
-[Company legal name], [address] ("LXS", "we") operates the LXS hosted honeypot service.
+[Company legal name], [address] ("Falsedoor", "we") operates the Falsedoor hosted honeypot service.
 Contact: [privacy@REPLACE-ME.example].
 
 ## Two kinds of data
 
-1. **Customer account data**: information about the people who sign up and use LXS. We are
+1. **Customer account data**: information about the people who sign up and use Falsedoor. We are
    the controller for it.
 2. **Decoy telemetry**: what third parties (typically attackers) do to the decoys our
    customers deploy, including IP addresses and credentials they typed. We process it on

@@ -1,4 +1,4 @@
-# DEMO-SCRIPT.md — LXS · the 5-minute judge demo (v1)
+# DEMO-SCRIPT.md — Falsedoor · the 5-minute judge demo (v1)
 
 Phase 0 deliverable. Owned by P4 from hour 1; updated as features land.
 
@@ -17,7 +17,7 @@ pnpm install
 pnpm platform:up                 # Postgres
 pnpm db:migrate && pnpm db:seed  # prints the dev ingest key
 pnpm dev                         # API :8080 · dashboard :3000
-cd examples/acme-shop && docker compose -f docker-compose.yml -f lxs.compose.yml up -d
+cd examples/acme-shop && docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
 cd attacker-demo/attacker-api && npm start      # :6060
 cd attacker-demo/attacker-web && npm run dev    # :3002
 ```
@@ -38,7 +38,7 @@ Show `examples/acme-shop/decoy.config.ts` on screen. Say it, don't read it:
 
 > "This is an ordinary Express shop. Four lines declare four decoys — a fake admin panel, two bait files, and a fake SSH box called `db-backup-01`. One command compiles them into Docker services that run beside the app."
 
-Run nothing. Point at the generated `lxs.compose.yml` header: *generated, do not edit by hand*. Point out that the app never touches the Docker socket.
+Run nothing. Point at the generated `falsedoor.compose.yml` header: *generated, do not edit by hand*. Point out that the app never touches the Docker socket.
 
 **The line that lands:** "Security monitoring added with one package and one command."
 

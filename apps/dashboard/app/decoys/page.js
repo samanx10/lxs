@@ -32,8 +32,8 @@ import { api, PROJECT } from "@/lib/core";
 import { useNow, usePolling } from "@/lib/hooks";
 import { fmtNum, relative, stamp } from "@/lib/utils";
 
-const SETUP_CMD = "npx lxs init && docker compose up -d";
-const SELFTEST_CMD = "npx lxs selftest --report";
+const SETUP_CMD = "npx falsedoor init && docker compose up -d";
+const SELFTEST_CMD = "npx falsedoor selftest --report";
 
 const SENSOR_STATUS = {
   online: { tone: "ok", label: "Online" },

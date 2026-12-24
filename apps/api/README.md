@@ -1,6 +1,6 @@
-# @lxs/api
+# @falsedoor/api
 
-LXS platform API: Fastify 5 + TypeScript (ESM) + Drizzle ORM + PostgreSQL 16, pg-boss for jobs,
+Falsedoor platform API: Fastify 5 + TypeScript (ESM) + Drizzle ORM + PostgreSQL 16, pg-boss for jobs,
 Postgres LISTEN/NOTIFY for SSE fan-out. One codebase, `ROLE=api|worker|all`.
 
 Boot needs **only Postgres** (no LLM, no external auth, no other service).
@@ -20,13 +20,13 @@ pnpm db:migrate
 pnpm db:seed
 
 # 4. Run
-pnpm --filter @lxs/api dev        # tsx watch, http://localhost:8080
+pnpm --filter @falsedoor/api dev        # tsx watch, http://localhost:8080
 ```
 
 The API also applies migrations on boot, so step 3's `db:migrate` is optional. `db:seed` prints:
 
 ```
-login      : demo@lxs.dev / demo1234
+login      : demo@falsedoor.example / demo1234
 project    : acme-shop (<project uuid>)
 ingest key : ds_dev_0000000000000000000000000000000000000000   (DEV ONLY)
 ```
@@ -49,7 +49,7 @@ src/worker/             process-events.ts (the 8.4 algorithm), maintenance.ts, d
 src/jobs/queue.ts       pg-boss wrapper (falls back to in-process work if pg-boss cannot start)
 ```
 
-Detection comes from `@lxs/detection` (`tagEvent`, `evaluateChain`); if that package cannot be imported the
+Detection comes from `@falsedoor/detection` (`tagEvent`, `evaluateChain`); if that package cannot be imported the
 worker uses `src/worker/detection-fallback.ts` (same signatures). `GET /v1/system` reports which one is active.
 
 ## Auth
@@ -129,7 +129,7 @@ curl -X POST $API/v1/agent/selftest-report \
 
 ```bash
 curl -c cj -X POST $API/v1/auth/login -H 'content-type: application/json' \
-  -d '{"email":"demo@lxs.dev","password":"demo1234"}'
+  -d '{"email":"demo@falsedoor.example","password":"demo1234"}'
 
 PID=<project uuid printed by db:seed>
 curl -b cj "$API/v1/projects/$PID/events?limit=20&is_decoy=true"

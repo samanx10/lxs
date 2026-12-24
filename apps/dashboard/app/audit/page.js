@@ -109,7 +109,7 @@ export default function AuditPage() {
           .join(","),
       ),
     ];
-    downloadBlob("lxs-audit.csv", lines.join("\n"), "text/csv");
+    downloadBlob("falsedoor-audit.csv", lines.join("\n"), "text/csv");
     toast(
       `Exported ${fmtNum(shown.length)} audit ${shown.length === 1 ? "entry" : "entries"}`,
       "success",

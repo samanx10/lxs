@@ -1,9 +1,9 @@
-module github.com/samanx10/lxs/sdk/go/gin
+module github.com/samanx10/falsedoor/sdk/go/gin
 
 go 1.25.0
 
 require (
-	github.com/samanx10/lxs/sdk/go v0.0.0
+	github.com/samanx10/falsedoor/sdk/go v0.0.0
 	github.com/gin-gonic/gin v1.12.0
 )
 
@@ -39,4 +39,4 @@ require (
 	google.golang.org/protobuf v1.36.10 // indirect
 )
 
-replace github.com/samanx10/lxs/sdk/go => ../
+replace github.com/samanx10/falsedoor/sdk/go => ../

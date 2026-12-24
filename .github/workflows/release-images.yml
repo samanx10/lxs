@@ -1,4 +1,4 @@
-# Build, push and sign the five sensor images that the generated lxs.compose.yml pulls.
+# Build, push and sign the five sensor images that the generated falsedoor.compose.yml pulls.
 #
 #   agent            images/agent.Dockerfile
 #   decoy-web        images/decoy-web.Dockerfile
@@ -10,18 +10,16 @@
 # customer-side stack and gets its own deploy workflow (Phase 2, stream H).
 #
 # Tags: <version> and, for non-prerelease versions, `latest`. <version> is the SDK version from
-# sdk/lxs/package.json, which is exactly what the generated compose uses (sdk/lxs/src/version.ts:
+# sdk/falsedoor/package.json, which is exactly what the generated compose uses (sdk/falsedoor/src/version.ts:
 # IMAGE_TAG = SDK_VERSION). A release tag `v0.1.0` must therefore match `"version": "0.1.0"`.
 #
 # Pushing happens only when the workflow runs on a tag ref (a `v*` push, or a manual run started
 # from a tag). A manual run from a branch builds both architectures and pushes nothing (dry run).
 #
-# IMPORTANT: IMAGE_NAMESPACE must match the default baked into the generated compose. Today
-# sdk/lxs/src/generate/compose.ts defaults to `ghcr.io/lxs/...`. This workflow defaults to
-# `ghcr.io/<repository owner>`. Either publish from an org/user called `lxs` (and own that GHCR
-# namespace), set the repository variable IMAGE_NAMESPACE to `ghcr.io/lxs`, or change compose.ts
-# to the namespace you actually publish to. If they differ, `docker compose up` pulls images that
-# do not exist unless users export LXS_*_IMAGE overrides.
+# IMPORTANT: IMAGE_NAMESPACE must match the default baked into the generated compose
+# (sdk/falsedoor/src/generate/compose.ts: `ghcr.io/samanx10/falsedoor/...`). This workflow defaults to
+# `ghcr.io/<repository owner>/falsedoor`, so they agree in this repository. A fork must change compose.ts
+# or have its users export FALSEDOOR_*_IMAGE overrides.
 name: Release images
 
 on:
@@ -37,8 +35,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Override with a repository variable (Settings -> Variables -> IMAGE_NAMESPACE), e.g. ghcr.io/lxs.
-  IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || format('ghcr.io/{0}', github.repository_owner) }}
+  # Override with a repository variable (Settings -> Variables -> IMAGE_NAMESPACE).
+  IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || format('ghcr.io/{0}/falsedoor', github.repository_owner) }}
   PLATFORMS: linux/amd64,linux/arm64
 
 jobs:
@@ -57,10 +55,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="$(node -p "require('./sdk/lxs/package.json').version")"
-          ts_version="$(sed -n "s/^export const SDK_VERSION = '\(.*\)';$/\1/p" sdk/lxs/src/version.ts)"
+          version="$(node -p "require('./sdk/falsedoor/package.json').version")"
+          ts_version="$(sed -n "s/^export const SDK_VERSION = '\(.*\)';$/\1/p" sdk/falsedoor/src/version.ts)"
           if [[ "$version" != "$ts_version" ]]; then
-            echo "::error::sdk/lxs/package.json ($version) and sdk/lxs/src/version.ts ($ts_version) disagree"
+            echo "::error::sdk/falsedoor/package.json ($version) and sdk/falsedoor/src/version.ts ($ts_version) disagree"
             exit 1
           fi
           push=false
@@ -83,8 +81,8 @@ jobs:
             echo "namespace=$namespace"
           } >> "$GITHUB_OUTPUT"
           echo "version=$version prerelease=$prerelease push=$push namespace=$namespace"
-          if [[ "$namespace" != "ghcr.io/lxs" ]]; then
-            echo "::warning::Publishing to $namespace, but sdk/lxs/src/generate/compose.ts defaults to ghcr.io/lxs. Users must export LXS_*_IMAGE overrides until they match."
+          if [[ "$namespace" != "ghcr.io/samanx10/falsedoor" ]]; then
+            echo "::warning::Publishing to $namespace, but sdk/falsedoor/src/generate/compose.ts defaults to ghcr.io/samanx10/falsedoor. Users must export FALSEDOOR_*_IMAGE overrides until they match."
           fi
 
   build:

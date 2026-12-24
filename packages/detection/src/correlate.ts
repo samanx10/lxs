@@ -1,4 +1,4 @@
-import type { DecoyEvent, Detection, IncidentLabel, Severity } from '@lxs/schema';
+import type { DecoyEvent, Detection, IncidentLabel, Severity } from '@falsedoor/schema';
 import { tech } from './attack-map.js';
 import { stagesFromDetections } from './killchain.js';
 import {

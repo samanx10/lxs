@@ -1,6 +1,6 @@
 # attacker-demo
 
-The LXS **attacker's console** — a standalone stage prop used to drive
+The Falsedoor **attacker's console** — a standalone stage prop used to drive
 the live demo. Not part of the product, not shipped to customers, no auth, no
 persistence. Full spec: `../docs/attacker.md` and `../docs/attackerFRONTEND.md`.
 

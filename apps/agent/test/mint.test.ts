@@ -35,7 +35,7 @@ const mintLine = (mintId: string, extra: Record<string, unknown> = {}): string =
   });
 
 function tokensFile(withSecret: boolean): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lxs-mint-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'falsedoor-mint-'));
   const file = path.join(dir, 'honeytokens.json');
   fs.writeFileSync(
     file,
@@ -84,7 +84,7 @@ test('mint ids register their value hash; unknown bases and malformed ids are re
 test('the registry is bounded and survives a restart', () => {
   const keys = loadMintKeys(tokensFile(true));
   assert.ok(keys);
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'lxs-mint-state-')), 'm.json');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'falsedoor-mint-state-')), 'm.json');
   const a = new MintRegistry(keys, file, 2);
   a.add('ht_api_01.aaaaaaaaaaaa');
   a.add('ht_api_01.bbbbbbbbbbbb');

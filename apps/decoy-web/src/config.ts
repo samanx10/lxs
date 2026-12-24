@@ -14,7 +14,7 @@ export interface WebDecoyConfig {
   assets?: string[];
 }
 
-/** Per-build bait values written by `lxs build` (sdk/lxs/src/generate/bait.ts). */
+/** Per-build bait values written by `falsedoor build` (sdk/falsedoor/src/generate/bait.ts). */
 export interface BaitValues {
   app_key: string;
   hosts: { app: string; db: string };
@@ -70,7 +70,7 @@ export interface HoneytokenSet {
 
 /**
  * Used when web-decoys.json predates per-build bait. Plausible, but the same everywhere: run
- * `lxs build` to get per-deployment values.
+ * `falsedoor build` to get per-deployment values.
  */
 export const FALLBACK_BAIT: BaitValues = {
   app_key: 'base64:q3hT0mVZ8yQb2cJxk6r0WkD1fN4sLp7aGe9uHi5oRtM=',

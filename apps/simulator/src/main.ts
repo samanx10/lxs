@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import type { DecoyEvent } from '@lxs/schema';
+import type { DecoyEvent } from '@falsedoor/schema';
 import { monotonicFactory } from 'ulid';
 import {
   buildScenario,
@@ -11,7 +11,7 @@ import {
   type ScenarioName,
 } from './scenarios.js';
 
-const USAGE = `LXS simulator - replays synthetic attacks into POST /v1/ingest
+const USAGE = `Falsedoor simulator - replays synthetic attacks into POST /v1/ingest
 
 Usage:
   node dist/main.js --scenario <name> --url <base-url> --key <ingest-key> [--speed 1] [--dry-run]
@@ -48,7 +48,7 @@ async function post(
     headers: {
       'content-type': 'application/json',
       authorization: `Bearer ${key}`,
-      'user-agent': 'lxs-simulator/0.1.0',
+      'user-agent': 'falsedoor-simulator/0.1.0',
     },
     body: JSON.stringify({ ...(sensorId && { sensor_id: sensorId }), events }),
   });

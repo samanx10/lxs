@@ -1,4 +1,4 @@
-# LXS: demo readiness audit and deployment plan
+# Falsedoor: demo readiness audit and deployment plan
 
 **Audited:** 31 Oct 2026, 16:35–17:05 IST, commit `2eb7661` · **Demo deadline:** 18:00 IST
 
@@ -31,7 +31,7 @@ No application code was changed in this audit, so **every finding below is still
 |---|---:|---:|---:|---|
 | `packages/detection` | 28 | 28 | 0 | Golden scores |
 | `apps/agent` | 23 | 23 | 0 | |
-| `sdk/lxs` | 21 | 21 | 0 | |
+| `sdk/falsedoor` | 21 | 21 | 0 | |
 | `packages/schema` | 11 | 11 | 0 | |
 | `apps/decoy-web` | 11 | 11 | 0 | |
 | `packages/normalizer` | 9 | 9 | 0 | |
@@ -47,13 +47,13 @@ No application code was changed in this audit, so **every finding below is still
 | Typecheck | 13 of 13 packages pass |
 | Lint on this Windows checkout | 197 errors, 195 of them caused by CRLF line endings |
 | Lint on the same commit with LF endings | **2 real errors:** `apps/api/src/modules/demo.ts`, `apps/dashboard/app/decoys/page.js` |
-| `images/api.Dockerfile` | Builds at 353 MB, and `@lxs/detection` loads inside the image. `pnpm start` was not run in the container |
+| `images/api.Dockerfile` | Builds at 353 MB, and `@falsedoor/detection` loads inside the image. `pnpm start` was not run in the container |
 
 ### Why the e2e test fails
 
 The fixes must be made together, because each problem hides the next one:
 
-1. `tests/e2e` is missing from `pnpm-workspace.yaml`, so `tsx` can't be found (`ERR_MODULE_NOT_FOUND`) and `pnpm --filter @lxs/e2e` matches nothing.
+1. `tests/e2e` is missing from `pnpm-workspace.yaml`, so `tsx` can't be found (`ERR_MODULE_NOT_FOUND`) and `pnpm --filter @falsedoor/e2e` matches nothing.
 2. `skip: !apiUp` is evaluated before `before()` runs, so the tests would **always skip**, even with the API running.
 3. The test uses the slug `acme-shop`, but the route needs a UUID. Measured result: 404.
 4. It sends a Bearer ingest key to routes that only accept session cookies.
@@ -76,11 +76,11 @@ These also passed (Measured): duplicate events are rejected, a tampered cookie g
 
 | ID | Sev | Problem | Evidence | Fix | Owner | Min |
 |---|---|---|---|---|---|---:|
-| **D1** | P0 | **The dashboard can show fake data, including a fake successful block.** Any 401, 403, 5xx or timeout over 2.5 s switches it to mock data, and POST actions return mock success too. A judge would be watching invented data, marked only by a small badge. | Code: `apps/dashboard/lib/core.js:39,84,210` | Never mock POST/PATCH/DELETE calls: show the error. Allow mock data only with `LXS_ALLOW_MOCK=1`. Raise the timeout to 8 s. Show a full-width red banner in mock mode. | P4 | 15 |
+| **D1** | P0 | **The dashboard can show fake data, including a fake successful block.** Any 401, 403, 5xx or timeout over 2.5 s switches it to mock data, and POST actions return mock success too. A judge would be watching invented data, marked only by a small badge. | Code: `apps/dashboard/lib/core.js:39,84,210` | Never mock POST/PATCH/DELETE calls: show the error. Allow mock data only with `FALSEDOOR_ALLOW_MOCK=1`. Raise the timeout to 8 s. Show a full-width red banner in mock mode. | P4 | 15 |
 | **D2** | P0 | **The default API setup allows forged admin sessions.** Compose defaults to `NODE_ENV=development` and a session secret published in the repo, so the production check never runs. | **Measured:** a forged cookie got 200 on `/v1/me` | Require `SESSION_SECRET` in compose with no default, and set `NODE_ENV=production` | P3 | 5 |
 | **D3** | P0 | **Auth bypass runs in production.** With `DEV_AUTH_BYPASS=true`, anyone who can reach the API is the owner. The dashboard has **no login page**, so turning bypass off leaves it on mock data (see D1). | **Measured:** anonymous request got 200 on `/v1/me`, and 202 adding a block | For today, keep bypass on but **limit ports 3000 and 8080 to the presenter's IP**. See [section 5](#5-aws-deployment). | P3 | 5 |
 | **D4** | P0 | **The public dev ingest key is seeded automatically.** The key is in the README, and anyone holding it can inject fake incidents. | Code: `seed.ts:55`. Measured: ingest accepted it | Create a real key after seeding, revoke the dev key, and keep port 8080 closed to the public | P3 | 5 |
-| **D5** | P0 | **The attack console says "blocked" before any block happens.** A failed SSH password matches the "refused" check, so every brute-force attempt displays `Connection refused — You have been blocked by LXS`. | Code: `ssh-attacker.js:23,109` | Remove `All configured authentication methods failed` from the regex, and treat it as a normal failed login | P4 | 5 |
+| **D5** | P0 | **The attack console says "blocked" before any block happens.** A failed SSH password matches the "refused" check, so every brute-force attempt displays `Connection refused — You have been blocked by Falsedoor`. | Code: `ssh-attacker.js:23,109` | Remove `All configured authentication methods failed` from the regex, and treat it as a normal failed login | P4 | 5 |
 | **D6** | P0 | **The safe-mode fallback doesn't work.** `demo.mjs` doesn't set `PLATFORM_PROJECT_ID`, replay failures are hidden, and the console still animates success with nothing reaching the dashboard. `honeytoken` and `sqli` are also rejected. | Measured: both scenarios get a validation error. Code: `safe-mode.js:21,36`, `demo.mjs:316` | Set the project ID, show failed replays as errors, and hide unsupported scenarios in safe mode | P4 | 10 |
 | **D7** | P0 | **Moving the SSH decoy onto port 22 can lock you out of the VM,** or fail because `sshd` already holds the port. | Code: `decoy.config.ts:21` | Use host port **2222** today and set `TARGET_SSH_PORT=2222` | P3 | 5 |
 | **D8** | P0 | **The dashboard can't be deployed the same way as the rest.** It has no Dockerfile or compose service, and no restart policy. | Code: `images/`, `docker-compose.platform.yml` | Quickest route: run `next start` under `systemd` with `Restart=always`. Add a Dockerfile afterwards. | P3 | 10 |
@@ -126,7 +126,7 @@ Judges may ask about each of these, so the script must match what the product do
 | H6 | P2 | `/v1/system` returns global counts to the owner of **any** org, and signup is open | Code: `system.ts:32` | P1 |
 | H7 | P2 | `/readyz` works, but no alert fires when the worker stops | Code | P3 |
 | H8 | P2 | The worker rereads the attacker's full history on every batch (O(n²)) | Code | P1 |
-| H9 | P2 | The API image uses `--no-frozen-lockfile`, and the generated compose uses unpublished `ghcr.io/lxs/*` images | Code | P3 |
+| H9 | P2 | The API image uses `--no-frozen-lockfile`, and the generated compose uses unpublished `ghcr.io/samanx10/falsedoor/*` images | Code | P3 |
 | H10 | P2 | Require IMDSv2 with hop limit 1, because the agent holds a credential on a bridge network | Suspected | P3 |
 | H11 | P3 | Notification delivery is a stub, and `/test` sends nothing | Code | P1 |
 | H12 | P3 | SSE connections aren't capped, and `CORS_ORIGINS=*` would allow any origin with credentials | Code | P1 |
@@ -180,7 +180,7 @@ Render's IPs are shared, so 3001 and 2222 are simplest left open. **Real interne
 Do this on a branch that includes the section 2 fixes.
 
 ```bash
-git clone <repo> lxs && cd lxs && corepack enable && pnpm install --frozen-lockfile
+git clone <repo> falsedoor && cd falsedoor && corepack enable && pnpm install --frozen-lockfile
 ```
 
 ```bash
@@ -196,7 +196,7 @@ POSTGRES_PASSWORD=<output of: openssl rand -hex 16>
 DEV_AUTH_BYPASS=true
 CORS_ORIGINS=http://<ELASTIC_IP>:3000
 PUBLIC_URL=http://<ELASTIC_IP>:8080
-LXS_API_URL=http://<ELASTIC_IP>:8080
+FALSEDOOR_API_URL=http://<ELASTIC_IP>:8080
 DEMO_MODE=true
 ```
 
@@ -207,21 +207,21 @@ docker compose --env-file .env -f infra/platform/docker-compose.platform.yml up 
 ```
 
 ```bash
-docker build -f images/agent.Dockerfile -t ghcr.io/lxs/agent:0.1.0 .
+docker build -f images/agent.Dockerfile -t ghcr.io/samanx10/falsedoor/agent:0.1.0 .
 ```
 
 ```bash
-docker build -f images/decoy-web.Dockerfile -t ghcr.io/lxs/decoy-web:0.1.0 .
+docker build -f images/decoy-web.Dockerfile -t ghcr.io/samanx10/falsedoor/decoy-web:0.1.0 .
 ```
 
 ```bash
-docker build -f images/cowrie-personas.Dockerfile -t ghcr.io/lxs/cowrie-personas:0.1.0 .
+docker build -f images/cowrie-personas.Dockerfile -t ghcr.io/samanx10/falsedoor/cowrie-personas:0.1.0 .
 ```
 
-Seed the database, create a real ingest key in **Settings → Keys**, revoke the dev key, and paste the new key into `examples/acme-shop/.env.lxs`. The tags above are the ones the generated compose expects, so no `LXS_*_IMAGE` exports are needed. The example also declares Redis and Postgres decoys: `bash infra/victim/build-images.sh` builds all five images (and the shop) in one go. Once the images are published (`.github/workflows/release-images.yml`), `docker compose` can pull them instead. Then:
+Seed the database, create a real ingest key in **Settings → Keys**, revoke the dev key, and paste the new key into `examples/acme-shop/.env.falsedoor`. The tags above are the ones the generated compose expects, so no `FALSEDOOR_*_IMAGE` exports are needed. The example also declares Redis and Postgres decoys: `bash infra/victim/build-images.sh` builds all five images (and the shop) in one go. Once the images are published (`.github/workflows/release-images.yml`), `docker compose` can pull them instead. Then:
 
 ```bash
-cd examples/acme-shop && npx lxs build && docker compose -f docker-compose.yml -f lxs.compose.yml up -d
+cd examples/acme-shop && npx falsedoor build && docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
 ```
 
 ```bash
@@ -229,7 +229,7 @@ sudo infra/victim/ds-firewall.sh && sudo infra/victim/ds-firewall.sh --check
 ```
 
 ```bash
-cd examples/acme-shop && npx lxs selftest
+cd examples/acme-shop && npx falsedoor selftest
 ```
 
 The agent must reach the API through the Docker bridge gateway. Confirm that with a test request before moving on.

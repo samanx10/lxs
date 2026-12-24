@@ -2,7 +2,7 @@ import type { BaitValues } from './config.js';
 
 /**
  * Second-order static assets: the stylesheets, scripts and images a scanner (or a browser) fetches
- * right after a decoy page answers. Small plausible stubs, written for LXS: selectors and file names
+ * right after a decoy page answers. Small plausible stubs, written for Falsedoor: selectors and file names
  * follow each product's layout, the rules themselves are minimal and no vendor file is copied.
  *
  * Keys are paths relative to the skin's base (the admin mount, the WordPress root, the phpMyAdmin

@@ -1,4 +1,4 @@
-import type { AttackerProfile } from '@lxs/schema';
+import type { AttackerProfile } from '@falsedoor/schema';
 import { and, desc, sql as dsql, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';

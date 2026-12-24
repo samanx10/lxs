@@ -1,4 +1,4 @@
-// LXS_ALLOW_MOCK=1: reads may use the mock during an outage. Nothing else may.
+// FALSEDOOR_ALLOW_MOCK=1: reads may use the mock during an outage. Nothing else may.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { healthy, installFetch, json, networkDown } from "./helpers.mjs";

@@ -1,6 +1,6 @@
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
-import { DecoyEvent } from '@lxs/schema';
+import { DecoyEvent } from '@falsedoor/schema';
 import { and, desc, sql as dsql, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';

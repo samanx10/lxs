@@ -1,5 +1,5 @@
-// goserver serves the benchmark app twice: bare and behind the LXS middleware. It prints
-// "ready <bareAddr> <lxsAddr>" and runs until killed.
+// goserver serves the benchmark app twice: bare and behind the Falsedoor middleware. It prints
+// "ready <bareAddr> <falsedoorAddr>" and runs until killed.
 package main
 
 import (
@@ -10,7 +10,7 @@ import (
 	"os"
 	"os/signal"
 
-	bench "github.com/samanx10/lxs/conformance/bench/go"
+	bench "github.com/samanx10/falsedoor/conformance/bench/go"
 )
 
 func serve(h http.Handler) string {

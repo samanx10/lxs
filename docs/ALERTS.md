@@ -32,7 +32,7 @@ For local testing against a receiver on `localhost`, set `NOTIFY_ALLOW_PRIVATE=t
 Generic webhooks (`type: "webhook"`) carry:
 
 ```
-X-LXS-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+X-Falsedoor-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
 ```
 
 The signing secret (`whsec_…`) is returned **once**, in the response that creates the channel.
@@ -47,7 +47,7 @@ To verify:
 ```js
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export function verifyLxs(secret, rawBody, header, toleranceSec = 300) {
+export function verifyFalsedoor(secret, rawBody, header, toleranceSec = 300) {
   const p = Object.fromEntries(header.split(',').map((kv) => kv.split('=', 2)));
   const t = Number(p.t);
   if (!Number.isInteger(t) || Math.abs(Date.now() / 1000 - t) > toleranceSec || !p.v1) return false;
@@ -64,15 +64,15 @@ Slack channels are not signed (Slack incoming webhooks are authenticated by thei
 Channel URLs and signing secrets are encrypted with AES-256-GCM using `ENCRYPTION_KEY`
 (32 bytes, base64 or 64 hex chars; generate with `openssl rand -base64 32`). Ciphertext starts
 with a key-version byte. Rows written before `ENCRYPTION_KEY` existed used a key derived from
-`SESSION_SECRET`; they still decrypt, and `pnpm --filter @lxs/api db:reencrypt-channels`
+`SESSION_SECRET`; they still decrypt, and `pnpm --filter @falsedoor/api db:reencrypt-channels`
 rewrites them in the new format. Run it before rotating `SESSION_SECRET`.
 
 ## Block from Slack (interactive buttons)
 
 Critical alerts can carry **Block 24h** and **Ignore** buttons. A plain incoming webhook
-cannot do this: a button click has to be sent back to LXS, and Slack only sends clicks to the
+cannot do this: a button click has to be sent back to Falsedoor, and Slack only sends clicks to the
 *Interactivity Request URL of a Slack app*. So this needs a Slack app per project (you create
-it; LXS never asks for OAuth access to your workspace). Without one, alerts look as before.
+it; Falsedoor never asks for OAuth access to your workspace). Without one, alerts look as before.
 
 ### Setup
 
@@ -87,12 +87,12 @@ it; LXS never asks for OAuth access to your workspace). Without one, alerts look
 4. **Basic Information → App Credentials** → copy the **Signing Secret** into
    **Settings → Block from Slack** and save. Optionally add the **Workspace ID** (`T…`) so
    clicks from any other workspace are refused.
-5. Map Slack users to LXS members, either:
+5. Map Slack users to Falsedoor members, either:
    - **Bot token (recommended):** **OAuth & Permissions** → add the bot scopes `users:read`
      and `users:read.email`, install the app, and paste the `xoxb-…` token. The clicking user is
-     looked up with `users.info` and matched to an LXS member by email; or
+     looked up with `users.info` and matched to a Falsedoor member by email; or
    - **Manual links:** without a bot token, link each Slack user ID (`U…`, from the user's
-     profile → *Copy member ID*) to an LXS member in the same panel.
+     profile → *Copy member ID*) to a Falsedoor member in the same panel.
 
 The signing secret and bot token are stored AES-256-GCM encrypted with `ENCRYPTION_KEY`
 (same helpers as channel URLs) and are never returned by the API.

@@ -1,4 +1,4 @@
-import type { Detection, KillChainStage } from '@lxs/schema';
+import type { Detection, KillChainStage } from '@falsedoor/schema';
 
 /** Six stages, in order. Persistence / Cred Access / Defense Evasion / C2 are ATT&CK chips, not stages. */
 export const STAGE_ORDER: readonly KillChainStage[] = [

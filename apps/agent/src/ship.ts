@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { DecoyEvent } from '@lxs/schema';
+import { DecoyEvent } from '@falsedoor/schema';
 import type { PlatformClient } from './platform.js';
 import type { Counters, Logger } from './telemetry.js';
 
@@ -231,7 +231,7 @@ export class Shipper {
       attempt: this.attempt,
       retry_in_ms: delay,
       ...(res.status === 401 || res.status === 403
-        ? { hint: 'ingest key rejected: check .env.lxs' }
+        ? { hint: 'ingest key rejected: check .env.falsedoor' }
         : {}),
     });
     // Unreachable platform: move memory to disk so it survives a restart and memory stays bounded.

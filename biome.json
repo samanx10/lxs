@@ -14,7 +14,7 @@
       "!**/.turbo",
       "!**/Genesis_Prototype-sam-fix",
       "!**/attacker-demo/**/node_modules",
-      "!**/.lxs",
+      "!**/.falsedoor",
       "!**/*.css",
       "!**/db/migrations/meta",
       "!**/.claude"

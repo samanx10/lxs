@@ -47,23 +47,23 @@ describe('GET /metrics', () => {
     assert.match(String(res.headers['content-type']), /text\/plain/);
     const body = res.body;
     for (const name of [
-      'lxs_ingest_requests_total',
-      'lxs_ingest_events_total',
-      'lxs_ingest_bytes_total',
-      'lxs_queue_depth',
-      'lxs_detection_latency_seconds',
-      'lxs_worker_job_duration_seconds',
-      'lxs_llm_calls_total',
-      'lxs_llm_tokens_total',
-      'lxs_llm_cost_usd_total',
-      'lxs_notification_deliveries_total',
-      'lxs_http_request_duration_seconds',
+      'falsedoor_ingest_requests_total',
+      'falsedoor_ingest_events_total',
+      'falsedoor_ingest_bytes_total',
+      'falsedoor_queue_depth',
+      'falsedoor_detection_latency_seconds',
+      'falsedoor_worker_job_duration_seconds',
+      'falsedoor_llm_calls_total',
+      'falsedoor_llm_tokens_total',
+      'falsedoor_llm_cost_usd_total',
+      'falsedoor_notification_deliveries_total',
+      'falsedoor_http_request_duration_seconds',
     ])
       assert.match(body, new RegExp(`# TYPE ${name} `), `${name} missing`);
     // The route pattern, never the concrete URL (unbounded label cardinality).
     assert.match(body, /route="\/v1\/things\/:id"/);
     assert.doesNotMatch(body, /route="\/v1\/things\/123"/);
-    assert.match(body, /lxs_ingest_events_total\{outcome="accepted"\} 3/);
+    assert.match(body, /falsedoor_ingest_events_total\{outcome="accepted"\} 3/);
     await app.close();
   });
 });
@@ -84,15 +84,15 @@ describe('LLM cost estimate', () => {
     const text = await registry.metrics();
     assert.match(
       text,
-      /lxs_llm_calls_total\{provider="anthropic",model="claude-haiku-5-5",outcome="ok"\} 1/,
+      /falsedoor_llm_calls_total\{provider="anthropic",model="claude-haiku-5-5",outcome="ok"\} 1/,
     );
     assert.match(
       text,
-      /lxs_llm_tokens_total\{provider="anthropic",model="claude-haiku-5-5",direction="input"\} 2000000/,
+      /falsedoor_llm_tokens_total\{provider="anthropic",model="claude-haiku-5-5",direction="input"\} 2000000/,
     );
     assert.match(
       text,
-      /lxs_llm_cost_usd_total\{provider="anthropic",model="claude-haiku-5-5"\} 0\.2/,
+      /falsedoor_llm_cost_usd_total\{provider="anthropic",model="claude-haiku-5-5"\} 0\.2/,
     );
   });
 });

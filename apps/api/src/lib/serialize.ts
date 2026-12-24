@@ -1,4 +1,4 @@
-import type { IncidentSummary } from '@lxs/schema';
+import type { IncidentSummary } from '@falsedoor/schema';
 import { sql } from 'drizzle-orm';
 import { aiSummaries, attackers, events, incidents } from '../db/schema.js';
 

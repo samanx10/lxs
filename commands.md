@@ -1,4 +1,4 @@
-# LXS Development & Operations Command Reference
+# Falsedoor Development & Operations Command Reference
 
 A comprehensive cheat-sheet of all commands required during development, testing, simulation, and troubleshooting.
 
@@ -26,7 +26,7 @@ If you prefer running components in dedicated terminal tabs:
 pnpm platform:up
 
 # Start the Fastify API with hot reload
-pnpm --filter @lxs/api dev
+pnpm --filter @falsedoor/api dev
 ```
 
 ### SOC Dashboard (`:3000`)
@@ -60,7 +60,7 @@ pnpm dev
 
 ## 3. Database Operations (PostgreSQL)
 
-PostgreSQL 16 runs in Docker at `127.0.0.1:5432` (`user: lxs`, `password: lxs`, `db: lxs`).
+PostgreSQL 16 runs in Docker at `127.0.0.1:5432` (`user: falsedoor`, `password: falsedoor`, `db: falsedoor`).
 
 ```bash
 # Start Postgres container only
@@ -76,10 +76,10 @@ pnpm db:migrate
 pnpm db:seed
 
 # Generate Drizzle migrations from schema changes
-pnpm --filter @lxs/api db:generate
+pnpm --filter @falsedoor/api db:generate
 
 # Connect directly to Postgres CLI
-docker exec -it lxs-platform-postgres-1 psql -U lxs -d lxs
+docker exec -it falsedoor-platform-postgres-1 psql -U falsedoor -d falsedoor
 ```
 
 > **Default Dev Ingest Key:**  
@@ -111,10 +111,10 @@ pnpm build
 ### Package-Specific Tests
 ```bash
 # Run detection engine tests & golden scoring suites
-pnpm --filter @lxs/detection test
+pnpm --filter @falsedoor/detection test
 
 # Run SDK unit tests
-pnpm --filter lxs test
+pnpm --filter falsedoor test
 
 # Run End-to-End scenario integration test
 node --test tests/e2e/scenarios.test.ts
@@ -149,26 +149,26 @@ pnpm demo:simulate sqli
 
 ### Building Decoy Docker Images
 ```bash
-docker build -f images/agent.Dockerfile           -t lxs/agent:0.1.0 .
-docker build -f images/decoy-web.Dockerfile       -t lxs/decoy-web:0.1.0 .
-docker build -f images/cowrie-personas.Dockerfile -t lxs/cowrie-personas:0.1.0 .
+docker build -f images/agent.Dockerfile           -t falsedoor/agent:0.1.0 .
+docker build -f images/decoy-web.Dockerfile       -t falsedoor/decoy-web:0.1.0 .
+docker build -f images/cowrie-personas.Dockerfile -t falsedoor/cowrie-personas:0.1.0 .
 ```
 
 ### Compiling & Verifying Decoys (SDK CLI)
 ```bash
 cd examples/acme-shop
 
-# Compile decoy.config.ts into lxs.compose.yml and .lxs/ assets
-npx lxs build
+# Compile decoy.config.ts into falsedoor.compose.yml and .falsedoor/ assets
+npx falsedoor build
 
 # Check if generated compose files are up-to-date (used in CI)
-npx lxs build --check
+npx falsedoor build --check
 
 # Bring up protected app + decoy containers
-docker compose -f docker-compose.yml -f lxs.compose.yml up -d
+docker compose -f docker-compose.yml -f falsedoor.compose.yml up -d
 
 # Verify honeypot containment (proves honeypots are isolated)
-npx lxs selftest
+npx falsedoor selftest
 ```
 
 ---
@@ -209,12 +209,12 @@ curl -i http://localhost:3001/admin
 
 | Port | Service | Process / Container |
 |---|---|---|
-| `8080` | Platform API | Node (`@lxs/api`) or Docker (`lxs-platform-api`) |
+| `8080` | Platform API | Node (`@falsedoor/api`) or Docker (`falsedoor-platform-api`) |
 | `3000` | SOC Dashboard | Next.js (`apps/dashboard`) |
 | `3001` | Acme Shop App | Node / Docker (`examples/acme-shop`) |
 | `3002` | Attacker Console UI | Next.js (`attacker-demo/attacker-web`) |
 | `6060` | Attacker API | Express (`attacker-demo/attacker-api`) |
-| `5432` | PostgreSQL Database | Docker (`lxs-platform-postgres-1`) |
+| `5432` | PostgreSQL Database | Docker (`falsedoor-platform-postgres-1`) |
 | `22` | Cowrie SSH Honeypot | Docker (`cowrie`) |
 
 ### Troubleshooting Port Conflicts
@@ -232,10 +232,10 @@ kill -9 $(lsof -t -iTCP:8080 -sTCP:LISTEN)
 
 If Docker is holding port 8080:
 ```bash
-docker stop lxs-platform-api-1
+docker stop falsedoor-platform-api-1
 ```
 
-Phase 5 is the SSH honeypot and its agent pipeline. Cowrie runs in the acme-shop-ds-ssh-db-backup-01-1 Docker container and listens on host port 2222. SSH traffic goes directly to Cowrie; it doesn’t pass through the shop’s web middleware. Cowrie writes JSON events to a mounted log file. The agent tails that file, normalizes and batches events, then sends them to the platform ingest API. Compose generation (sdk/lxs/src/generate/compose.ts:99) Agent tailing and normalization (apps/agent/src/main.ts:194)
+Phase 5 is the SSH honeypot and its agent pipeline. Cowrie runs in the acme-shop-ds-ssh-db-backup-01-1 Docker container and listens on host port 2222. SSH traffic goes directly to Cowrie; it doesn’t pass through the shop’s web middleware. Cowrie writes JSON events to a mounted log file. The agent tails that file, normalizes and batches events, then sends them to the platform ingest API. Compose generation (sdk/falsedoor/src/generate/compose.ts:99) Agent tailing and normalization (apps/agent/src/main.ts:194)
 
 You can inspect Cowrie’s own log inside its container:
 

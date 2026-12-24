@@ -13,8 +13,8 @@ Scenario-driven end-to-end tests. Two layers:
 ```bash
 pnpm platform:up && pnpm db:migrate && pnpm db:seed
 pnpm dev                       # API :8080, dashboard :3000
-pnpm --filter @lxs/e2e test:api
-pnpm --filter @lxs/e2e test
+pnpm --filter @falsedoor/e2e test:api
+pnpm --filter @falsedoor/e2e test
 ```
 
 ## Why the numbers are hard-coded

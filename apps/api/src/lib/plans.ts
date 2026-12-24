@@ -5,7 +5,7 @@ import { env } from '../env.js';
 
 /**
  * Plans are plain config, not billing. An org's `plan` column picks one; set it with
- * `pnpm --filter @lxs/api db:set-plan`. `free` takes its numbers from the environment so a
+ * `pnpm --filter @falsedoor/api db:set-plan`. `free` takes its numbers from the environment so a
  * self-hosted deployment can tune its defaults; the others are fixed here.
  *
  *   retentionDays     events older than this are deleted (a project may choose less)

@@ -1,7 +1,7 @@
-package lxs
+package falsedoor
 
 // ConfigError is returned when a configuration is invalid. Code is stable and matches the Node
-// SDK's LXSConfigError codes (E_OPTIONS, E_TRUST_PROXY, E_MOUNT_INVALID, ...); Hint, when set,
+// SDK's FalsedoorConfigError codes (E_OPTIONS, E_TRUST_PROXY, E_MOUNT_INVALID, ...); Hint, when set,
 // says how to fix it.
 type ConfigError struct {
 	Code    string

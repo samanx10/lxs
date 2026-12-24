@@ -38,7 +38,7 @@ the bridge, inter-container communication disabled, and these host firewall rule
 
 ## Verifying
 
-`npx lxs selftest` probes each decoy from the inside (`docker exec`, using the
+`npx falsedoor selftest` probes each decoy from the inside (`docker exec`, using the
 interpreter already in the image, so nothing is added to an attacker-reachable
 container) and posts the report to the platform, where it shows on the Containment
 panel. Run it before every demo.

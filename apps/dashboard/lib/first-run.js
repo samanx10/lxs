@@ -2,7 +2,7 @@
 // Pure functions plus one polling loop with injectable clock, so node tests cover them.
 
 /** Fired on window after sample data is loaded or cleared, so the shell banner refreshes. */
-export const SAMPLE_CHANGED = "lxs:sample-changed";
+export const SAMPLE_CHANGED = "falsedoor:sample-changed";
 
 export function announceSampleChange() {
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function")

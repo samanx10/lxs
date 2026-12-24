@@ -1,8 +1,8 @@
-// Fetch client for the LXS platform API (/v1).
+// Fetch client for the Falsedoor platform API (/v1).
 //
 // Real data or a visible failure: reads throw on any failure and report it through
 // the API-problem store below, so the shell can say so. lib/mock.js is only used when
-// the operator set LXS_ALLOW_MOCK=1, only for reads, and only during an outage.
+// the operator set FALSEDOOR_ALLOW_MOCK=1, only for reads, and only during an outage.
 // Mutations never touch the mock: a block that did not happen must not look like one.
 import { getAllowMock, getApiUrl, loadConfig } from "./config";
 import {
@@ -179,7 +179,7 @@ function shouldFallback(err, path) {
   );
 }
 
-/** A read. Falls back to the mock producer only under LXS_ALLOW_MOCK=1. */
+/** A read. Falls back to the mock producer only under FALSEDOOR_ALLOW_MOCK=1. */
 async function call(path, opts, fallback) {
   await loadConfig();
   if (!getAllowMock()) return tracked(path, opts);
@@ -362,7 +362,7 @@ export const streamUrl = (pid = PROJECT) => `${coreUrl()}/v1/stream?project=${e(
 /* ───────── project discovery ─────────
    A project pinned in runtime config wins. Otherwise GET /v1/projects and take
    `acme-shop`, else the first one. Failure rejects and is retried on the next call;
-   only under LXS_ALLOW_MOCK=1 does an outage resolve to the mock project instead. */
+   only under FALSEDOOR_ALLOW_MOCK=1 does an outage resolve to the mock project instead. */
 let projectPromise = null;
 let projectAt = 0;
 export function resolveProject() {
@@ -374,7 +374,7 @@ export function resolveProject() {
     .then((cfg) => tracked("/v1/projects").then((result) => ({ cfg, items: list(result) })))
     .then(({ cfg, items }) => {
       const selectedId =
-        typeof window !== "undefined" ? window.localStorage?.getItem("lxs.projectId") : null;
+        typeof window !== "undefined" ? window.localStorage?.getItem("falsedoor.projectId") : null;
       const p =
         items.find((x) => x.id === selectedId) ||
         items.find((x) => x.id === cfg.projectId) ||
@@ -412,7 +412,7 @@ export async function activeProjectName() {
 
 export function setActiveProject(projectId) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem("lxs.projectId", projectId);
+  window.localStorage.setItem("falsedoor.projectId", projectId);
   projectPromise = null;
   projectAt = 0;
 }
@@ -554,7 +554,7 @@ function normContainment(c) {
     passed: all.filter((k) => k.status === "pass").length,
     total: all.length,
     last_run_at: latest[0]?.created_at || null,
-    command: "npx lxs selftest --report",
+    command: "npx falsedoor selftest --report",
     containers,
   };
 }

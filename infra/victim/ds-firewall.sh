@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ds-firewall.sh — host containment rules for a LXS victim host (Linux).
+# ds-firewall.sh — host containment rules for a Falsedoor victim host (Linux).
 #
 # Network decoys sit on the ds_trap bridge with a published port so attackers can
 # reach them. This script shuts their OUTBOUND path at the host layer, so a decoy

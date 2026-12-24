@@ -134,7 +134,7 @@ Rules for believability: realistic hostnames, file dates and `/etc/os-release`; 
 3. `docker compose up` starts them; the agent registers the manifest, which creates or updates `decoys` rows.
 4. Configuration changes go through the same path (edit → build → up). There is no remote configuration in the MVP, deliberately: a platform compromise cannot reconfigure customer sensors.
 
-Persona images: `lxs/cowrie-personas` is built in our repo `FROM cowrie/cowrie@<digest>`. At image build time it adds each persona's fake filesystem entries (Cowrie stores the fake directory tree as a pickled file that has to be edited with Cowrie's own filesystem tool) and command outputs. Per-deployment content (honeytokens, canary rows) is mounted read-only at runtime. Verify the exact Cowrie config keys and in-image paths against the pinned release during Phase 2.
+Persona images: `falsedoor/cowrie-personas` is built in our repo `FROM cowrie/cowrie@<digest>`. At image build time it adds each persona's fake filesystem entries (Cowrie stores the fake directory tree as a pickled file that has to be edited with Cowrie's own filesystem tool) and command outputs. Per-deployment content (honeytokens, canary rows) is mounted read-only at runtime. Verify the exact Cowrie config keys and in-image paths against the pinned release during Phase 2.
 
 ### 7.4 How decoys talk to the platform
 
@@ -355,10 +355,10 @@ Verify on the demo VM in Phase 1 that the `DOCKER-USER` chain exists with the ho
 
 **Cloud metadata:** cloud VMs expose a metadata service at a link-local address; the INPUT/DOCKER-USER rules above block decoys from reaching it. `selftest` checks it explicitly.
 
-**`npx lxs selftest`** (what judges see):
+**`npx falsedoor selftest`** (what judges see):
 
 ```
-$ npx lxs selftest
+$ npx falsedoor selftest
 [ds-ssh-db-backup-01] -> 1.1.1.1:443               BLOCKED  ✔
 [ds-ssh-db-backup-01] -> host 172.31.250.1:22      BLOCKED  ✔
 [ds-ssh-db-backup-01] -> 169.254.169.254:80        BLOCKED  ✔

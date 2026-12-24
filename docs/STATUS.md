@@ -1,6 +1,6 @@
 # Status as of 2026-11-23
 
-This is the single status page for LXS. It replaces the old `PROGRESS.md` and the previous
+This is the single status page for Falsedoor. It replaces the old `PROGRESS.md` and the previous
 `STATUS.md`, which contradicted each other and the code. Every claim below was checked against the
 code on 2026-11-23. Where a number comes from an earlier run and was not re-run for this page, it
 says so.
@@ -73,7 +73,7 @@ The forward plan lives in `docs/IMPLEMENTATION-PLAN.md`. This page records what 
 |---|---|
 | `apps/api` | 107 |
 | `apps/agent` | 25 |
-| `sdk/lxs` (`lxs`) | 22 |
+| `sdk/falsedoor` (`falsedoor`) | 22 |
 | `apps/decoy-web` | 14 |
 | `packages/detection` | 28 |
 | `packages/normalizer` | 9 |
@@ -193,21 +193,20 @@ runner setup and what a passing result means. Passing outputs are stored as
 
 ## Images and release
 
-The generated compose pulls `ghcr.io/lxs/{agent,decoy-web,cowrie-personas,decoy-redis,decoy-postgres}:<IMAGE_TAG>`,
-where `IMAGE_TAG` is the SDK version (`sdk/lxs/src/version.ts`, today `0.1.0`). **None of these
+The generated compose pulls `ghcr.io/samanx10/falsedoor/{agent,decoy-web,cowrie-personas,decoy-redis,decoy-postgres}:<IMAGE_TAG>`,
+where `IMAGE_TAG` is the SDK version (`sdk/falsedoor/src/version.ts`, today `0.1.0`). **None of these
 images is published yet.** Until they are, build them locally with `bash infra/victim/build-images.sh`
-(it uses the exact tags compose expects), or export `LXS_AGENT_IMAGE`, `LXS_WEB_IMAGE`,
-`LXS_COWRIE_IMAGE`, `LXS_REDIS_IMAGE` and `LXS_POSTGRES_IMAGE`.
+(it uses the exact tags compose expects), or export `FALSEDOOR_AGENT_IMAGE`, `FALSEDOOR_WEB_IMAGE`,
+`FALSEDOOR_COWRIE_IMAGE`, `FALSEDOOR_REDIS_IMAGE` and `FALSEDOOR_POSTGRES_IMAGE`.
 
 `.github/workflows/release-images.yml` (new, **not yet run**) builds all five for `linux/amd64` and
 `linux/arm64` on a `v*` tag, checks that the tag matches the SDK version, pushes `<version>` and
 `latest` to GHCR, signs each image with keyless cosign, and attaches SLSA provenance and an SBOM.
 A manual run from a branch builds without pushing.
 
-- **Namespace:** the workflow publishes to `IMAGE_NAMESPACE`, which defaults to
-  `ghcr.io/<repository owner>`, but `compose.ts` defaults to `ghcr.io/lxs`. They must match: own the
-  `lxs` GHCR namespace and set the repository variable `IMAGE_NAMESPACE=ghcr.io/lxs`, or change the
-  compose default. The workflow warns when they differ.
+- **Namespace:** the workflow publishes to `ghcr.io/<repository owner>/falsedoor`, which matches the
+  `ghcr.io/samanx10/falsedoor` default in `compose.ts`. Set `IMAGE_NAMESPACE` to override it; the workflow
+  warns when the two differ.
 - **arm64:** no blockers found. All base images are multi-arch (`node:22-alpine`,
   `gcr.io/distroless/nodejs22-debian12`, `python:3.12-alpine`, `postgres:16-alpine`, and
   `cowrie/cowrie:latest`, which publishes `linux/amd64` and `linux/arm64`), and no Dockerfile
@@ -225,9 +224,9 @@ A manual run from a branch builds without pushing.
 
 | Stream | What shipped | Verified |
 |---|---|---|
-| **E: lxs.yaml + conformance** | `lxs.yaml` with a generated JSON Schema; `conformance/` SPEC.md + 80 vectors; 5 middleware security fixes (x-ds-* reached the app, non-canonical IP blocklist bypass, mapped CIDRs, lenient prefixes, absolute-form targets) | Node Express + Fastify 161/161 |
-| **F: Go SDK** | `sdk/go`: net/http middleware (stdlib only) + chi, gin, echo adapters; `lxsyaml` loader; Go conformance runner; `go.yml` CI | 80/80 on every adapter, Windows and Linux. Middleware costs ~0.5 µs/request in Go, 2–11 µs in Node (Express overhead indistinguishable). No Go rewrite of the platform needed |
-| **G: First run** | `lxs init --preset`, hosted endpoint default (placeholder URL), `lxs doctor` (10 checks), onboarding safe test hit, sample data load/clear (migration 0009) | Test hit alerts; sample data sends no alerts; clear removes only sample rows (local Postgres, 2026-11-24). Browser pass not done |
+| **E: falsedoor.yaml + conformance** | `falsedoor.yaml` with a generated JSON Schema; `conformance/` SPEC.md + 80 vectors; 5 middleware security fixes (x-ds-* reached the app, non-canonical IP blocklist bypass, mapped CIDRs, lenient prefixes, absolute-form targets) | Node Express + Fastify 161/161 |
+| **F: Go SDK** | `sdk/go`: net/http middleware (stdlib only) + chi, gin, echo adapters; `falsedooryaml` loader; Go conformance runner; `go.yml` CI | 80/80 on every adapter, Windows and Linux. Middleware costs ~0.5 µs/request in Go, 2–11 µs in Node (Express overhead indistinguishable). No Go rewrite of the platform needed |
+| **G: First run** | `falsedoor init --preset`, hosted endpoint default (placeholder URL), `falsedoor doctor` (10 checks), onboarding safe test hit, sample data load/clear (migration 0009) | Test hit alerts; sample data sends no alerts; clear removes only sample rows (local Postgres, 2026-11-24). Browser pass not done |
 | **H: Worker + ops** | Coalesced worker, `/metrics`, deploy workflow, backup/restore scripts, OPERATIONS.md | Burst numbers measured; metrics scraped locally |
 
 ## Phase 3 (merged 2026-11-24)
@@ -262,7 +261,7 @@ Not yet seen in a browser: Phase 2 onboarding/sample-data UI and all Phase 3 das
 four merged branches (`DEMO-RISK-WORKSPLIT.md`). Auth: `DEV_AUTH_BYPASS` defaults to false and is
 refused unless development binds to loopback; CSRF no longer passes on a missing `Origin`;
 `/v1/system` counts are scoped to owned orgs. Dashboard: no mock data substituted for a failed call;
-mock mode is opt-in behind `LXS_ALLOW_MOCK`. Attacker console: the URL is resolved before the
+mock mode is opt-in behind `FALSEDOOR_ALLOW_MOCK`. Attacker console: the URL is resolved before the
 allowlist check, a control token is required, it binds to 127.0.0.1, and it allows one run at a time.
 API: per-family CIDR validation, SSE connection caps, a gzip ratio limit that returns 429, and replay
 names that resolve or fail loudly.
@@ -271,8 +270,8 @@ names that resolve or fail loudly.
 and SSE-aware polling took the live feed load from 2597 ms to 181 ms and idle API calls from about 44
 to 3 per 75 s. Attack-to-screen is 1.7 s over SSE. Item 5 (worker coalescing) is G5 above.
 
-**Rename.** The product was renamed to LXS (`@lxs/*`, `lxs` CLI, `LXS_*` env, `lxs.compose.yml`,
-`.lxs/`). The internal container prefix `ds-` (`ds-web`, `ds-agent`, `ds_trap`, `br-ds-trap`) and the
+**Rename.** The product was renamed to Falsedoor (`@falsedoor/*`, `falsedoor` CLI, `FALSEDOOR_*` env, `falsedoor.compose.yml`,
+`.falsedoor/`). The internal container prefix `ds-` (`ds-web`, `ds-agent`, `ds_trap`, `br-ds-trap`) and the
 dev key prefix `ds_dev_` were kept on purpose.
 
 **Housekeeping.** `pnpm demo` builds the images, starts Postgres, migrates, seeds and boots

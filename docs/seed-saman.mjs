@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const result = spawnSync('pnpm', ['--filter', '@lxs/api', 'db:seed:saman'], {
+const result = spawnSync('pnpm', ['--filter', '@falsedoor/api', 'db:seed:saman'], {
   cwd: root,
   stdio: 'inherit',
 });

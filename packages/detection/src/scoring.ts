@@ -1,4 +1,4 @@
-import type { Detection, Severity } from '@lxs/schema';
+import type { Detection, Severity } from '@falsedoor/schema';
 
 export const SEVERITY_ORDER: readonly Severity[] = ['low', 'medium', 'high', 'critical'];
 
