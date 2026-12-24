@@ -36,7 +36,10 @@ const STEPS = {
     note: "The key is shown once, and npx lxs init asks for it. Keys are write-only, so a leak can't read your incidents.",
     action: { href: "/settings", label: "Create a key in settings" },
   },
-  sdk: { code: "npm i lxs", note: "Then add the one-line middleware to your app." },
+  sdk: {
+    code: "npm i /path/to/lxs-0.1.0.tgz",
+    note: "Pack it from the LXS repo first (sdk/lxs/README.md); the npm package named lxs is unrelated. Then add the one-line middleware to your app.",
+  },
   decoys: {
     code: "npx lxs init\ndocker compose -f lxs/docker-compose.yml up -d",
     note: "init writes decoy.config.ts and builds the compose file. Decoys sit on an isolated network.",

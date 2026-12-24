@@ -5,9 +5,15 @@ import { test } from "node:test";
 import { installFetch, json } from "./helpers.mjs";
 
 const net = installFetch();
-const { dataApi, apiHref, formatBytes, passwordText, credentialText } = await import(
-  "../lib/data.js"
-);
+const {
+  dataApi,
+  apiHref,
+  formatBytes,
+  passwordText,
+  credentialText,
+  assetsReached,
+  honeytokenName,
+} = await import("../lib/data.js");
 
 const last = () => net.calls.at(-1);
 
@@ -47,6 +53,22 @@ test("download links are absolute API URLs", async () => {
   net.api = () => json(200, {});
   await dataApi.summary("p1"); // loads config (apiUrl)
   assert.equal(apiHref("/v1/x/download"), "http://api.test/v1/x/download");
+});
+
+test("real assets and honeytokens are named from API and mock field shapes", () => {
+  const ev = (fields, is_decoy = false) => ({ is_decoy, fields });
+  assert.deepEqual(
+    assetsReached([
+      ev({ asset_name: "Payments API" }),
+      ev({ asset: "Customers API" }),
+      ev({ asset_name: "Payments API" }),
+      ev({ asset_name: "Decoy" }, true),
+      { is_decoy: false },
+    ]),
+    ["Payments API", "Customers API"],
+  );
+  assert.equal(honeytokenName({ honeytoken_id: "ht-1" }), "ht-1");
+  assert.equal(honeytokenName(undefined), null);
 });
 
 test("credentials: masked, hashed, or hidden; never undefined", () => {

@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { type DecoyEvent, DecoyEvent as DecoyEventSchema } from '@lxs/schema';
-import { loadConfig } from '../src/config.js';
+import { loadConfig, stableHostname } from '../src/config.js';
 import { LruMap } from '../src/lru.js';
 import {
   AuthAggregator,
@@ -209,4 +209,16 @@ test('LXS_TELEMETRY_DIR overrides the telemetry dir and turns tailing on', () =>
   const e = loadConfig({ ...base, LXS_TELEMETRY_DIR: '/srv/tel' });
   assert.equal(e.telemetryDir, '/srv/tel');
   assert.equal(e.telemetryFromEnv, true);
+});
+
+test('the sensor name survives a recreated container, and an explicit one wins', () => {
+  const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ds-state-'));
+  const cfg = (hostname: string, hostnameFromEnv = false) => ({
+    hostname,
+    hostnameFromEnv,
+    stateDir,
+  });
+  assert.equal(stableHostname(cfg('c0ffee')), 'c0ffee');
+  assert.equal(stableHostname(cfg('deadbeef')), 'c0ffee');
+  assert.equal(stableHostname(cfg('web-01', true)), 'web-01');
 });

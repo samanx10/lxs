@@ -41,7 +41,7 @@ The example app in `examples/acme-shop` is an ordinary Express shop with a real
 
 ```bash
 cd examples/acme-shop
-npm i lxs                 # already a workspace dependency in the example
+# lxs is already a workspace dependency here; for your own app see sdk/lxs/README.md
 npx lxs init
 ```
 

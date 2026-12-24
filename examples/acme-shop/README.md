@@ -20,7 +20,7 @@ token id (only a sha256 hash of the key ever leaves the machine).
 ## The five-command developer journey
 
 ```bash
-npm i lxs                                   # 1. install
+pnpm install && pnpm --filter lxs build     # 1. install (a workspace dependency; see sdk/lxs/README.md)
 npx lxs init --service shop                 # 2. scaffold decoy.config.ts, .env.lxs, .gitignore entries
 npx lxs build                               # 3. compile the declarations into lxs.compose.yml + .lxs/
 docker compose -f docker-compose.yml -f lxs.compose.yml up -d    # 4. deploy the shop and the sensors

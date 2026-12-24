@@ -12,7 +12,7 @@ A honeypot has no legitimate users, so *any* interaction with it is a near-zero-
 
 Three pieces, and only three:
 
-1. **The SDK** — `npm i lxs`. Declare decoys in `decoy.config.ts`; `npx lxs build` compiles them into `lxs.compose.yml`. Middleware routes decoy paths to an isolated container and enforces blocks inside the real app.
+1. **The SDK** — `sdk/lxs`, [installed from this repo](#adding-lxs-to-your-own-app). Declare decoys in `decoy.config.ts`; `npx lxs build` compiles them into `lxs.compose.yml`. Middleware routes decoy paths to an isolated container and enforces blocks inside the real app.
 2. **The sensor stack** — generated containers that run beside the app: four decoy types (web, SSH via Cowrie, PostgreSQL and Redis) plus an agent that ships events with a Bearer key. The agent is the only component holding a platform credential; the platform never dials in.
 3. **The platform** — a Fastify API (ingest, detection, incidents, response), PostgreSQL, and a React dashboard fed by Server-Sent Events.
 
@@ -53,7 +53,7 @@ Then run the three-beat demo (`docs/DEMO-SCRIPT.md` has the words):
 
 1. Attacker console → **Run `noise`** — the dashboard labels it Noise and suppresses it. Nobody gets paged.
 2. Attacker console → **Run `ps-attacker`** — one incident climbs Low → **Critical**.
-3. Dashboard → **Block source** — the next attacker request is refused.
+3. Dashboard → **Block source** — within a few seconds the attacker's requests are refused.
 
 Other demo commands:
 
@@ -166,8 +166,16 @@ pnpm demo:simulate honeytoken
 
 ## Adding LXS to your own app
 
+> Install the SDK from this repo. It is not on npm yet, and the npm package named `lxs` is an
+> unrelated project, so `npm i lxs` (or `npx lxs` without the local install) fetches someone else's code.
+
 ```bash
-npm i lxs
+git clone https://github.com/samanx10/lxs && cd lxs
+pnpm install && pnpm --filter lxs build
+(cd sdk/lxs && pnpm pack)                 # writes sdk/lxs/lxs-0.1.0.tgz
+cd /path/to/your-app
+npm i /path/to/lxs/sdk/lxs/lxs-0.1.0.tgz  # npx lxs now runs this copy
+
 npx lxs init --service <your-compose-service-name>
 # edit decoy.config.ts, paste your ingest key into .env.lxs
 npx lxs build

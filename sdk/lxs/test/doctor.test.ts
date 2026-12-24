@@ -260,6 +260,22 @@ describe('.env.lxs, endpoint and key', () => {
     assert.equal(status(await checkEndpoint(deps(), undefined)), 'warn');
   });
 
+  it('checks a host.docker.internal endpoint through localhost', async () => {
+    const urls: string[] = [];
+    const d = deps({
+      http: async (url) => {
+        urls.push(url);
+        return { status: 200, body: null };
+      },
+    });
+    assert.equal(status(await checkEndpoint(d, 'http://host.docker.internal:8080')), 'ok');
+    assert.equal(status(await checkKey(d, 'http://host.docker.internal:8080', KEY)), 'ok');
+    assert.deepEqual(urls, [
+      'http://localhost:8080/healthz',
+      'http://localhost:8080/v1/agent/whoami',
+    ]);
+  });
+
   it('validates the key with whoami and names the project', async () => {
     const seen: { url: string; auth?: string }[] = [];
     const r = await checkKey(

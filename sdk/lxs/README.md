@@ -3,8 +3,16 @@
 Honeypots as code. Declare decoy endpoints in a typed config, compile them into a hardened Docker Compose override, and
 report decoy interactions to the LXS platform. The SDK never holds a credential and never talks to the platform.
 
+> Install the SDK from this repo. It is not on npm yet, and the npm package named `lxs` is an
+> unrelated project, so `npm i lxs` (or `npx lxs` without the local install) fetches someone else's code.
+
 ```bash
-npm i lxs
+git clone https://github.com/samanx10/lxs && cd lxs
+pnpm install && pnpm --filter lxs build
+(cd sdk/lxs && pnpm pack)                 # writes sdk/lxs/lxs-0.1.0.tgz
+cd /path/to/your-app
+npm i /path/to/lxs/sdk/lxs/lxs-0.1.0.tgz  # npx lxs now runs this copy
+
 npx lxs init --service shop --preset shop   # asks for your ingest key (hidden input)
 npx lxs build
 npx lxs doctor                              # Docker, ports, key, endpoint: one fix per problem

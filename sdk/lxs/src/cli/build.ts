@@ -221,6 +221,23 @@ function readIfExists(p: string): string | null {
   }
 }
 
+/**
+ * `docker compose up` before the first build makes Docker create an empty directory for every
+ * missing bind-mounted file. Remove it so the file can be written; never touch one with content.
+ */
+function clearMountPlaceholder(abs: string, file: string): void {
+  if (!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()) return;
+  try {
+    fs.rmdirSync(abs);
+  } catch (e) {
+    throw new LXSConfigError(
+      'E_OUTPUT_IS_DIRECTORY',
+      `${file} is a directory, not a file (${(e as NodeJS.ErrnoException).code}).`,
+      'Docker creates it when the stack starts before the first build. Stop the stack, delete that directory and build again.',
+    );
+  }
+}
+
 export async function runBuild(opts: BuildOptions): Promise<number> {
   const log = opts.log ?? console.log;
   const cwd = opts.cwd;
@@ -281,6 +298,7 @@ export async function runBuild(opts: BuildOptions): Promise<number> {
   const write = (file: string, content: string, mode?: number): void => {
     const abs = path.join(cwd, file);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
+    clearMountPlaceholder(abs, file);
     if (readIfExists(abs) !== content) fs.writeFileSync(abs, content, mode ? { mode } : undefined);
   };
   for (const [file, content] of gen.committed) write(file, content);

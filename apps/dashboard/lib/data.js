@@ -49,3 +49,14 @@ export function passwordText(fields) {
 
 /** "root / a***n" for an auth event's fields. */
 export const credentialText = (fields) => `${fields?.username || "?"} / ${passwordText(fields)}`;
+
+/** Event field names differ between the API (`asset_name`, `honeytoken_id`) and the mock data. */
+export const assetName = (f) => f?.asset_name ?? f?.asset ?? null;
+export const honeytokenName = (f) => f?.honeytoken_id ?? f?.token ?? null;
+
+/** Distinct real assets reached in a list of events. */
+export const assetsReached = (events) => [
+  ...new Set(
+    events.filter((e) => !e.is_decoy && assetName(e.fields)).map((e) => assetName(e.fields)),
+  ),
+];

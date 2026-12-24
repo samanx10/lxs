@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DecoyEvent } from '@lxs/schema';
-import { AGENT_VERSION, type AgentConfig, loadConfig } from './config.js';
+import { AGENT_VERSION, type AgentConfig, loadConfig, stableHostname } from './config.js';
 import { createLocalApi } from './local-api.js';
 import { loadMintKeys, MintRegistry } from './mint.js';
 import {
@@ -120,7 +120,7 @@ async function main(): Promise<void> {
 
   // Register (retry until the platform is reachable: the agent must survive starting before it).
   const registerBody = {
-    hostname: cfg.hostname,
+    hostname: stableHostname(cfg),
     agent_version: AGENT_VERSION,
     sdk_version: sdkVersion,
     manifest: {
@@ -162,12 +162,14 @@ async function main(): Promise<void> {
   const heartbeatMs = (reg.heartbeat_seconds ?? cfg.heartbeatSeconds) * 1000;
   log.info('registered', { sensor_id: sensorId, project: reg.project?.name });
 
+  let beat: (() => Promise<void>) | undefined;
   const poller = new PolicyPoller({
     client,
     store: policy,
     intervalSeconds: reg.policy_poll_seconds ?? cfg.policyPollSeconds,
     counters,
     log,
+    onApplied: () => void beat?.(), // do not leave a block pending until the next heartbeat
   });
   poller.start();
 
@@ -299,7 +301,7 @@ async function main(): Promise<void> {
               : path.join(cfg.logDir, 'web', 'ds-web.jsonl');
       return { decoy_key: d.id, status: fs.existsSync(file) ? 'healthy' : 'degraded' };
     });
-  const beat = async (): Promise<void> => {
+  const sendHeartbeat = async (): Promise<void> => {
     const s = shipper?.stats();
     const status = await client.heartbeat({
       sensor_id: sensorId,
@@ -315,8 +317,9 @@ async function main(): Promise<void> {
     });
     if (status === 0 || status >= 400) counters.inc('heartbeat_failures');
   };
-  const beatTimer = setInterval(() => void beat(), heartbeatMs);
-  void beat();
+  beat = sendHeartbeat;
+  const beatTimer = setInterval(() => void sendHeartbeat(), heartbeatMs);
+  void sendHeartbeat();
 
   let stopping = false;
   const shutdown = async (sig: string): Promise<void> => {

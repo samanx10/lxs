@@ -22,7 +22,7 @@ Options:
   --key       Ingest key sent as "Authorization: Bearer <key>"  (or env DS_INGEST_KEY)
   --speed     Time multiplier; 2 = twice as fast, 0 = no waiting   (default: 1)
   --src-ip    Override the attacker source IP
-  --sensor-id Sensor id sent in the batch                         (default: simulator-01)
+  --sensor-id Registered sensor to attribute events to            (default: the key's own)
   --dry-run   Print the events as JSON and exit (nothing is sent)
   --help      Show this help
 
@@ -40,7 +40,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 async function post(
   url: string,
   key: string,
-  sensorId: string,
+  sensorId: string | undefined,
   events: DecoyEvent[],
 ): Promise<void> {
   const res = await fetch(`${url.replace(/\/+$/, '')}/v1/ingest`, {
@@ -50,7 +50,7 @@ async function post(
       authorization: `Bearer ${key}`,
       'user-agent': 'lxs-simulator/0.1.0',
     },
-    body: JSON.stringify({ sensor_id: sensorId, events }),
+    body: JSON.stringify({ ...(sensorId && { sensor_id: sensorId }), events }),
   });
   const text = await res.text();
   if (!res.ok) throw new Error(`ingest failed: HTTP ${res.status} ${text.slice(0, 300)}`);
@@ -72,7 +72,7 @@ function batches(events: ScenarioEvent[], windowMs: number): ScenarioEvent[][] {
 
 async function run(
   name: ScenarioName,
-  opts: { url: string; key: string; speed: number; srcIp?: string; sensorId: string },
+  opts: { url: string; key: string; speed: number; srcIp?: string; sensorId?: string },
 ): Promise<void> {
   const makeId = monotonicFactory();
   const base = new Date();
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
       key: { type: 'string' },
       speed: { type: 'string', default: '1' },
       'src-ip': { type: 'string' },
-      'sensor-id': { type: 'string', default: 'simulator-01' },
+      'sensor-id': { type: 'string' },
       'dry-run': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -155,7 +155,7 @@ async function main(): Promise<void> {
       key,
       speed,
       srcIp: values['src-ip'],
-      sensorId: values['sensor-id'] as string,
+      sensorId: values['sensor-id'],
     });
   }
 }

@@ -1,5 +1,5 @@
 import type { DecoyEvent, Detection } from '@lxs/schema';
-import { and, asc, sql as dsql, eq, inArray, isNull, notInArray } from 'drizzle-orm';
+import { and, asc, desc, sql as dsql, eq, inArray, isNull, notInArray } from 'drizzle-orm';
 import { db, type Tx } from '../db/client.js';
 import { aiSummaries, attackers, detections, events, incidents, projects } from '../db/schema.js';
 import {
@@ -137,7 +137,7 @@ async function processPending(
       if (incidentId && oldestReceivedAt)
         detectionLatency.observe((Date.now() - oldestReceivedAt.getTime()) / 1000);
       // After commit, so a slow narrator can never hold up or roll back a verdict.
-      // Queue every new incident even when this API process lacks provider config.
+      // Queue every touched incident even when this API process lacks provider config.
       // In split API/worker deployments the worker may own the LLM credentials.
       if (incidentId) await enqueueNarrate(incidentId);
       if (incidentId) await enqueueNotifyIncident(incidentId);
@@ -166,8 +166,7 @@ async function processGroup(
   const entityKey = `ip:${srcIp}`;
 
   return db.transaction(async (tx) => {
-    // Serialise work for one source so concurrent batches are handled in order;
-    // each qualifying batch below still creates its own incident row.
+    // Serialise all work for one source so two batches can never open two incidents.
     await tx.execute(
       dsql`select pg_advisory_xact_lock(hashtextextended(${`${projectId}|${entityKey}`}, 0))`,
     );
@@ -236,29 +235,50 @@ async function processGroup(
           ),
         );
     }
+    // One active incident per source: a batch extends it until it is closed or goes quiet for
+    // INACTIVITY_MS (resolved just above). Locked so an analyst closing it waits for this batch.
+    const [current] = priorAttacker
+      ? await tx
+          .select()
+          .from(incidents)
+          .where(
+            and(
+              eq(incidents.projectId, projectId),
+              eq(incidents.attackerId, priorAttacker.id),
+              inArray(incidents.status, ['open', 'acknowledged']),
+            ),
+          )
+          .orderBy(desc(incidents.lastEventAt), desc(incidents.number))
+          .limit(1)
+          .for('update')
+      : [];
+
+    // The rest of the chain: the active incident's events, or the retained low-signal ones.
     const priorRows = await tx
       .select()
       .from(events)
       .where(
-        and(
-          eq(events.projectId, projectId),
-          eq(events.srcIp, srcIp),
-          notInArray(events.id, ids),
-          isNull(events.attackerId),
-          isNull(events.incidentId),
-          dsql`${events.processedAt} is not null`,
-          dsql`${events.occurredAt} >= ${new Date(firstAt.getTime() - INACTIVITY_MS).toISOString()}::timestamptz`,
-          dsql`${events.occurredAt} <= ${lastAt.toISOString()}::timestamptz`,
-        ),
+        current
+          ? and(eq(events.incidentId, current.id), notInArray(events.id, ids))
+          : and(
+              eq(events.projectId, projectId),
+              eq(events.srcIp, srcIp),
+              notInArray(events.id, ids),
+              isNull(events.attackerId),
+              isNull(events.incidentId),
+              dsql`${events.processedAt} is not null`,
+              dsql`${events.occurredAt} >= ${new Date(firstAt.getTime() - INACTIVITY_MS).toISOString()}::timestamptz`,
+              dsql`${events.occurredAt} <= ${lastAt.toISOString()}::timestamptz`,
+            ),
       )
       .orderBy(dsql`${events.occurredAt} desc`, dsql`${events.id} desc`)
-      .limit(CHAIN_LIMIT);
+      // An active incident can outgrow the limit; leave room so the new batch is always scored.
+      .limit(current ? Math.max(0, CHAIN_LIMIT - rows.length) : CHAIN_LIMIT);
     priorRows.reverse();
     const evidenceRows = [...priorRows, ...rows].slice(-CHAIN_LIMIT);
     const evidenceEvents = evidenceRows.map(toDecoyEvent);
 
-    const initialVerdict = det.evaluateChain(evidenceEvents, baseCtx);
-    if (!shouldOpenIndividualIncident(initialVerdict)) {
+    if (!current && !shouldOpenIndividualIncident(det.evaluateChain(evidenceEvents, baseCtx))) {
       const payload = tagged.map((t) => ({
         id: t.row.id,
         tags: [t.tag.category, ...t.tag.ruleHints],
@@ -309,30 +329,36 @@ async function processGroup(
       .returning();
     if (!attacker) throw new Error('attacker upsert failed');
 
-    const [seq] = await tx
-      .update(projects)
-      .set({ incidentSeq: dsql`${projects.incidentSeq} + 1` })
-      .where(eq(projects.id, projectId))
-      .returning({ n: projects.incidentSeq });
-    const [incident] = await tx
-      .insert(incidents)
-      .values({
-        projectId,
-        number: seq!.n,
-        attackerId: attacker.id,
-        title: `Activity from ${srcIp}`,
-        firstEventAt: firstAt,
-        lastEventAt: lastAt,
-        openedAt: new Date(),
-      })
-      .returning();
+    let incident = current;
+    if (!incident) {
+      const [seq] = await tx
+        .update(projects)
+        .set({ incidentSeq: dsql`${projects.incidentSeq} + 1` })
+        .where(eq(projects.id, projectId))
+        .returning({ n: projects.incidentSeq });
+      [incident] = await tx
+        .insert(incidents)
+        .values({
+          projectId,
+          number: seq!.n,
+          attackerId: attacker.id,
+          title: `Activity from ${srcIp}`,
+          firstEventAt: firstAt,
+          lastEventAt: lastAt,
+          openedAt: new Date(),
+        })
+        .returning();
+    }
     if (!incident) throw new Error('incident insert failed');
     const incidentId = incident.id;
+    // An AI summary stays up while it is refreshed: dropping back to the template on every
+    // batch would flicker during a live attack.
+    const hasAiSummary = current?.aiStatus === 'ready';
 
     // A low-signal source can become significant later. Promote its retained
     // events alongside the triggering batch so the incident timeline and
     // detection evidence cover the complete bounded correlation window.
-    if (priorRows.length) {
+    if (!current && priorRows.length) {
       await tx
         .update(events)
         .set({ attackerId: attacker.id, incidentId })
@@ -365,12 +391,13 @@ async function processGroup(
 
     // Evaluate the whole chain (pure, deterministic).
     //
-    // G5: this used to re-select `events where incident_id = <new incident>` and its (empty)
-    // detections. The incident was created a few statements above in this transaction, so
-    // its events are exactly priorRows + rows, both already in memory; buildIncidentChain
-    // reproduces that query's order, limit and post-update techniques without the read.
+    // G5: the incident's events are exactly priorRows + rows, both already in memory;
+    // buildIncidentChain puts them in (occurred_at, id) order with the techniques just written.
     const chainRows = buildIncidentChain(priorRows, rows, tagged);
-    const existing: Detection[] = []; // a brand-new incident has no stored detections
+    const stored = current
+      ? await tx.select().from(detections).where(eq(detections.incidentId, incidentId))
+      : [];
+    const existing = stickyDetections(stored, new Set(chainRows.map((r) => r.id)));
     const chainEvents = chainRows.map(toDecoyEvent);
     const verdict = det.evaluateChain(chainEvents, {
       ...baseCtx,
@@ -395,7 +422,8 @@ async function processGroup(
         events: chainEvents,
       });
 
-    // Write detections (the incident is new, so there is nothing to replace).
+    // Write detections, replacing the previous verdict's.
+    if (stored.length) await tx.delete(detections).where(eq(detections.incidentId, incidentId));
     const seen = new Set<string>();
     const detRows = verdict.detections
       .filter((d) => {
@@ -417,12 +445,17 @@ async function processGroup(
     if (detRows.length) await tx.insert(detections).values(detRows);
 
     // Update the incident from the verdict.
-    const techIds = new Set<string>();
+    const techIds = new Set<string>(current?.techniques);
     for (const d of verdict.detections) for (const t of d.techniques) techIds.add(t.id);
     for (const r of chainRows) for (const t of r.techniques) techIds.add(t);
-    const first = chainRows[0]?.occurredAt ?? firstAt;
-    const last = chainRows[chainRows.length - 1]?.occurredAt ?? lastAt;
-    const eventCount = chainRows.reduce((s, r) => s + r.count, 0);
+    // Added to the stored totals, because the chain in memory is capped at CHAIN_LIMIT.
+    const chainFirst = chainRows[0]?.occurredAt ?? firstAt;
+    const chainLast = chainRows[chainRows.length - 1]?.occurredAt ?? lastAt;
+    const first = current && current.firstEventAt < chainFirst ? current.firstEventAt : chainFirst;
+    const last = current && current.lastEventAt > chainLast ? current.lastEventAt : chainLast;
+    const eventCount = current
+      ? current.eventCount + rows.reduce((s, r) => s + r.count, 0)
+      : chainRows.reduce((s, r) => s + r.count, 0);
     const title = makeTitle(srcIp, verdict);
     await tx
       .update(incidents)
@@ -439,12 +472,18 @@ async function processGroup(
         eventCount,
         firstEventAt: first,
         lastEventAt: last,
-        aiStatus: assess ? 'generating' : llmConfig ? 'pending' : 'fallback',
+        aiStatus: assess
+          ? 'generating'
+          : hasAiSummary
+            ? 'ready'
+            : llmConfig
+              ? 'pending'
+              : 'fallback',
         updatedAt: dsql`now()`,
       })
       .where(eq(incidents.id, incidentId));
 
-    await upsertFallbackSummary(tx, incidentId, srcIp, verdict, eventCount);
+    if (!hasAiSummary) await upsertFallbackSummary(tx, incidentId, srcIp, verdict, eventCount);
 
     // Attacker rollup.
     const cadence = verdict.detections.some((d) => d.rule_id === 'R13')
@@ -503,7 +542,7 @@ async function processGroup(
       tx.execute(
         dsql`select pg_notify(${STREAM_CHANNEL}, ${streamPayload(projectId, type, data)})`,
       );
-    if (row) await notify('incident.new', compactIncident(row));
+    if (row) await notify(current ? 'incident.updated' : 'incident.new', compactIncident(row));
     await notify('event.new', {
       total: rows.length,
       events: tagged.slice(-50).map((t) => ({
@@ -520,7 +559,10 @@ async function processGroup(
         simulated: t.row.simulated,
       })),
     });
-    await notify('incident.ai', { id: incidentId, status: assess ? 'generating' : 'fallback' });
+    await notify('incident.ai', {
+      id: incidentId,
+      status: assess ? 'generating' : hasAiSummary ? 'ready' : 'fallback',
+    });
 
     return {
       count: rows.length,
@@ -535,8 +577,8 @@ async function processGroup(
 }
 
 /**
- * The rows `select * from events where incident_id = $new order by occurred_at, id limit
- * CHAIN_LIMIT` would return right after the attach statements: retained prior rows as stored,
+ * The rows `select * from events where incident_id = $id order by occurred_at, id limit
+ * CHAIN_LIMIT` would return right after the attach statements: prior rows as stored,
  * plus this batch with the techniques the attach UPDATE just wrote. Every event row is written
  * from a JS Date (millisecond precision), so ordering by (getTime, id) matches Postgres
  * ordering by (timestamptz, uuid); uuid order equals lowercase-hex string order.
@@ -557,9 +599,31 @@ export function buildIncidentChain(
 }
 
 /**
+ * Stored detections the engine can no longer recompute, because some of their evidence is
+ * outside the chain in memory (past CHAIN_LIMIT, or purged). Those stay, so a score never drops
+ * as an incident grows; everything else is re-derived with up-to-date counts and evidence.
+ */
+export function stickyDetections(
+  stored: (typeof detections.$inferSelect)[],
+  chainIds: Set<string>,
+): Detection[] {
+  return stored
+    .filter((d) => d.evidenceEventIds.some((id) => !chainIds.has(id)))
+    .map((d) => ({
+      rule_id: d.ruleId,
+      points: d.points,
+      reason: d.reason,
+      techniques: d.techniques as Detection['techniques'],
+      stage: d.stage as Detection['stage'],
+      floor: d.floor as Detection['floor'],
+      evidence_event_ids: d.evidenceEventIds,
+    }));
+}
+
+/**
  * Noise-only decoy touches remain events, not incidents. Strong outcomes,
  * medium-or-higher scoring, and substantive detector rules still get an
- * individual source incident. R01 alone is the generic decoy-touch signal.
+ * incident for that source. R01 alone is the generic decoy-touch signal.
  */
 export function shouldOpenIndividualIncident(verdict: ChainResult): boolean {
   return (
@@ -587,7 +651,7 @@ function makeTitle(ip: string, v: ChainResult): string {
     : `${label} activity from ${ip}`;
 }
 
-/** The instant summary every incident gets. The narrator job then replaces it if an LLM answers. */
+/** The instant summary an incident shows until an AI one is ready. The narrator job then replaces it if an LLM answers. */
 async function upsertFallbackSummary(
   tx: Tx,
   incidentId: string,

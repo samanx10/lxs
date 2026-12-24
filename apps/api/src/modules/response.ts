@@ -390,6 +390,52 @@ function iocsToStix(ind: Indicator[]) {
   return { type: 'bundle', id: `bundle--${randomUUID()}`, objects };
 }
 
+/* ---------------------------- enforcement -------------------------------- */
+
+/**
+ * How far each block has got: which online sensors run a policy that contains it, and how many
+ * refused requests they have reported since. A block is `applied` only once every online sensor
+ * has acknowledged it, the same rule settleActions uses for the response action.
+ */
+async function blockEnforcement(projectId: string, ids: string[]) {
+  if (!ids.length) return new Map<string, BlockEnforcement>();
+  const rows = (await rawSql`
+    select b.id, a.settled, s.total, s.applied, r.refused, r.last_refused_at
+    from blocklist_entries b
+    left join lateral (
+      select (ra.params->>'policy_version')::int as v, ra.status = 'applied' as settled
+      from response_actions ra
+      where ra.project_id = b.project_id and ra.type = 'block_ip'
+        and ra.params->>'blocklist_entry_id' = b.id::text
+      order by ra.requested_at desc limit 1
+    ) a on true
+    cross join lateral (
+      select count(*)::int as total,
+             (count(*) filter (where applied_policy_version >= coalesce(a.v, 0)))::int as applied
+      from sensors where project_id = b.project_id and status = 'online'
+    ) s
+    cross join lateral (
+      select coalesce(sum(e.count), 0)::int as refused, max(e.occurred_at) as last_refused_at
+      from events e
+      where e.project_id = b.project_id and e.src_ip = b.ip and e.event_type = 'asset.blocked'
+        -- received_at, not occurred_at: the block is timed by this clock, not the sensor's
+        and e.received_at >= b.created_at
+        and (b.removed_at is null or e.received_at <= b.removed_at)
+    ) r
+    where b.project_id = ${projectId}::uuid and b.id = any(${ids}::uuid[])
+  `) as unknown as ({ id: string } & BlockEnforcement)[];
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+interface BlockEnforcement {
+  /** Every online sensor acknowledged it at some point; sensors going quiet do not undo that. */
+  settled: boolean | null;
+  total: number;
+  applied: number;
+  refused: number;
+  last_refused_at: Date | null;
+}
+
 /* ------------------------------ routes ----------------------------------- */
 
 const Action = z.discriminatedUnion('type', [
@@ -523,6 +569,26 @@ export async function responseRoutes(app: FastifyInstance): Promise<void> {
       )
       .orderBy(desc(blocklistEntries.createdAt))
       .limit(500);
+    const enforcement = await blockEnforcement(
+      project.id,
+      rows.map((b) => b.id),
+    );
+    const blockState = (b: (typeof rows)[number]) => {
+      const e = enforcement.get(b.id);
+      const expired = b.removedAt || (b.expiresAt && b.expiresAt.getTime() <= Date.now());
+      const sensors = e?.total ?? 0;
+      return {
+        status: expired
+          ? 'expired'
+          : e?.settled || (sensors > 0 && e!.applied === sensors)
+            ? 'applied'
+            : 'pending',
+        applied_sensors: sensors ? e!.applied : null,
+        total_sensors: sensors || null,
+        refused_count: e?.refused ?? 0,
+        last_refused_at: iso(e?.last_refused_at ?? null),
+      };
+    };
     return {
       policy_version: project.policyVersion,
       items: rows.map((b) => ({
@@ -536,6 +602,7 @@ export async function responseRoutes(app: FastifyInstance): Promise<void> {
         removed_at: iso(b.removedAt),
         source: b.source,
         rule: b.rule ?? null,
+        ...blockState(b),
       })),
     };
   });

@@ -90,7 +90,7 @@ function BlockRow({ b, onUnblock }) {
       </td>
       <td
         className="num text-right tabular-nums"
-        title="Requests from this source the sensors and app middleware have refused since the block was applied."
+        title="Refused requests reported since the block was added. Repeats on the same path are reported at most once a minute."
       >
         {b.refused_count != null ? (
           <>
@@ -247,7 +247,7 @@ export default function BlocklistPage() {
         detail={
           data
             ? hasRows
-              ? `${fmtNum(active.length)} enforced · ${fmtNum(refused)} ${refused === 1 ? "request" : "requests"} refused`
+              ? `${fmtNum(active.length)} active · ${fmtNum(refused)} ${refused === 1 ? "request" : "requests"} refused`
               : "Nothing enforced"
             : undefined
         }

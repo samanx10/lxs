@@ -42,7 +42,7 @@ import {
 } from "@/components/ui";
 import { BlockModal, describeEvent, RelativeTime, UnblockModal } from "@/components/workspace";
 import { api, PROJECT } from "@/lib/core";
-import { passwordText } from "@/lib/data";
+import { assetsReached, honeytokenName, passwordText } from "@/lib/data";
 import { replayBadge } from "@/lib/first-run";
 import { usePolling } from "@/lib/hooks";
 import { EVENT_LABEL, ruleName, SEVERITY, STAGE_LABEL } from "@/lib/labels";
@@ -216,7 +216,7 @@ function Ledger({ inc, events }) {
         </div>
         <div className="mt-1.5 flex justify-between gap-2 text-xs text-muted-foreground tabular-nums">
           <span>0 · Low</span>
-          <span>40 · Medium</span>
+          <span>25 · Medium</span>
           <span>50 · High</span>
           <span>75+ · Critical</span>
         </div>
@@ -348,9 +348,7 @@ function Evidence({ inc, attacker, events }) {
   const [allCmds, setAllCmds] = useState(false);
   const [raw, setRaw] = useState(false);
   const cad = attacker?.cadence;
-  const assets = [
-    ...new Set(events.filter((e) => !e.is_decoy && e.fields?.asset).map((e) => e.fields.asset)),
-  ];
+  const assets = assetsReached(events);
   const cmds = [...new Set(events.filter((e) => e.fields?.command).map((e) => e.fields.command))];
   const creds = events
     .filter((e) => e.event_type === "auth.attempt")
@@ -982,15 +980,12 @@ function IncidentDetail() {
     (inc.blocked
       ? {
           id: inc.block_entry_id,
-          status: "applied",
-          applied_sensors: inc.blocked.applied_sensors ?? 0,
-          total_sensors: inc.blocked.total_sensors ?? 0,
+          // The incident only says a block exists; the blocklist row knows if it is applied.
+          status: "pending",
         }
       : null);
-  const assets = [
-    ...new Set(events.filter((e) => !e.is_decoy && e.fields?.asset).map((e) => e.fields.asset)),
-  ];
-  const token = events.find((e) => e.event_type === "honeytoken.use")?.fields?.token;
+  const assets = assetsReached(events);
+  const token = honeytokenName(events.find((e) => e.event_type === "honeytoken.use")?.fields);
   const sev = SEVERITY[inc.severity];
   const reached = inc.stages.length;
 

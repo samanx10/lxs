@@ -161,6 +161,8 @@ export interface PollerOptions {
   intervalSeconds: number;
   counters: Counters;
   log?: Logger;
+  /** Called after a new policy version takes effect, so it can be acknowledged at once. */
+  onApplied?: () => void;
 }
 
 /** Pull-only: the platform never dials in. ETag keeps the common case to a 304. */
@@ -190,11 +192,13 @@ export class PolicyPoller {
         this.failures = 0;
         if (parsed.pollIntervalSeconds) this.interval = parsed.pollIntervalSeconds;
         this.o.counters.inc('policy_updates');
-        if (changed)
+        if (changed) {
           this.o.log?.info('policy updated', {
             version: parsed.version,
             blocked: parsed.blocklist.length,
           });
+          this.o.onApplied?.();
+        }
         return;
       }
     }

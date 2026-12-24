@@ -259,17 +259,17 @@ How to read it:
   per `(project, source)` with a 1 s debounce window (`singletonNextSlot`), and the job reads
   every pending event of that source when it runs, so the burst costs about one job per second
   of arrival.
-- **Fewer incidents is a consequence, not a scoring change.** Each processed batch still opens
-  its own incident and is scored by the unchanged `evaluateChain` over the same bounded window
+- **Fewer incidents is a consequence, not a scoring change.** When this was measured, each processed
+  batch opened its own incident (batches now extend the source's active incident) and was scored by the unchanged `evaluateChain` over the same bounded window
   (prior unattached events of the source in 24 h + the batch). Coalescing makes the batches
   bigger, as the sweep and in-process modes already did. Golden detection tests and the locked
   demo sequence are unchanged.
-- **Removed redundant reads.** The re-select of the freshly created incident's events and its
-  (always empty) detections is gone; the chain is assembled in memory in the same
+- **Removed redundant reads.** The re-select of the incident's events after they are attached is gone; the chain is assembled in memory in the same
   `occurred_at, id` order, with the same limit and post-update techniques.
 - **What is still re-read.** Rules need the whole chain (thresholds over windows, cadence,
-  pre/post real-asset labels), so scoring is not incremental. Each run still reads the source's
-  retained low-signal events in the 24 h window (bounded by `CHAIN_LIMIT`) and the attacker
+  pre/post real-asset labels), so scoring is not incremental. Each run still reads the active
+  incident's events, or the source's retained low-signal events in the 24 h window (both bounded by
+  `CHAIN_LIMIT`), and the attacker
   rollup aggregates over its events. Coalescing turns that from once per ingest call into once
   per debounce window, and a job that finds nothing pending returns after one indexed select.
 

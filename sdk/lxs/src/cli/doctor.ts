@@ -359,11 +359,19 @@ export function readEnv(d: DoctorDeps): { result: CheckResult; endpoint?: string
   return { result: ok('env', title, endpoint), endpoint, key };
 }
 
+/**
+ * The endpoint as this machine reaches it. `host.docker.internal` is this machine seen from a
+ * container: right for the agent, but usually not a name the host itself can resolve.
+ */
+export function hostEndpoint(endpoint: string): string {
+  return endpoint.replace(/^(https?:\/\/)host\.docker\.internal(?=[:/]|$)/i, '$1localhost');
+}
+
 export async function checkEndpoint(d: DoctorDeps, endpoint?: string): Promise<CheckResult> {
   const title = 'Platform endpoint reachable';
   if (!endpoint) return warn('endpoint', title, `skipped: no LXS_ENDPOINT in ${ENV_FILE}`);
   try {
-    const r = await d.http(`${endpoint}/healthz`);
+    const r = await d.http(`${hostEndpoint(endpoint)}/healthz`);
     if (r.status >= 200 && r.status < 300) return ok('endpoint', title, `${endpoint}/healthz`);
     return fail(
       'endpoint',
@@ -389,10 +397,11 @@ export async function checkKey(
   const title = 'Ingest key accepted';
   if (!endpoint || !key) return warn('key', title, 'skipped: no endpoint or key to test');
   const headers = { authorization: `Bearer ${key}` };
+  const base = hostEndpoint(endpoint);
   try {
-    let r = await d.http(`${endpoint}/v1/agent/whoami`, { headers });
+    let r = await d.http(`${base}/v1/agent/whoami`, { headers });
     // Older servers have no whoami; policy is the other read-only key-authenticated route.
-    if (r.status === 404) r = await d.http(`${endpoint}/v1/agent/policy`, { headers });
+    if (r.status === 404) r = await d.http(`${base}/v1/agent/policy`, { headers });
     if (r.status >= 200 && r.status < 300) {
       const name = (r.body as { project?: { name?: string } } | null)?.project?.name;
       return ok('key', title, name ? `project '${name}'` : undefined);

@@ -85,7 +85,8 @@
 .page [data-slot='button-group'] { display:flex; min-width:0; max-width:100%; flex-wrap:wrap; }
 .page [data-slot='button-group'] > button { min-width:0; }
 .page [data-slot='button'] { min-width:0; max-width:100%; }
-[data-slot='dialog-footer'] { min-width:0; max-width:100%; flex-wrap:wrap; }
+/* The footer bleeds into the dialog's 1rem padding, so it is wider than its container. */
+[data-slot='dialog-footer'] { min-width:0; max-width:calc(100% + 2rem); flex-wrap:wrap; }
 [data-slot='dialog-footer'] [data-slot='button'] { min-width:0; max-width:100%; }
 
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { transition:none; animation:none; scroll-behavior:auto; } }

@@ -196,7 +196,11 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
     for (const d of body.decoys ?? []) {
       await db
         .update(decoys)
-        .set({ status: d.status, lastHeartbeatAt: dsql`now()` })
+        // Agents report 'healthy'; everywhere else a working decoy is 'online'.
+        .set({
+          status: d.status === 'healthy' ? 'online' : d.status,
+          lastHeartbeatAt: dsql`now()`,
+        })
         .where(and(eq(decoys.sensorId, sensor.id), eq(decoys.decoyKey, d.decoy_key)));
     }
     if (!wasOnline)

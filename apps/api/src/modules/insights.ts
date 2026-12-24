@@ -25,6 +25,21 @@ const attackerJson = (a: AttackerRow): AttackerProfile => ({
   fingerprints: a.fingerprints as Record<string, unknown>,
 });
 
+/** Names of the real assets each attacker reached (blocked requests do not count). */
+async function realAssetsTouched(projectId: string, ids: string[]): Promise<Map<string, string[]>> {
+  if (!ids.length) return new Map();
+  const rows = (await rawSql`
+    select attacker_id, array_agg(distinct fields->>'asset_name') as assets
+    from events
+    where project_id = ${projectId}::uuid and attacker_id = any(${ids}::uuid[])
+      and event_type in ('asset.access', 'prod.auth', 'prod.firewall')
+      and not (event_type = 'prod.firewall' and outcome is not distinct from 'failure')
+      and fields->>'asset_name' is not null
+    group by attacker_id
+  `) as unknown as { attacker_id: string; assets: string[] }[];
+  return new Map(rows.map((r) => [r.attacker_id, r.assets]));
+}
+
 export async function insightRoutes(app: FastifyInstance): Promise<void> {
   const auth = { preHandler: requireSession };
   const Page = z.object({ limit: LimitQuery, cursor: z.string().optional() });
@@ -49,7 +64,17 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
       .limit(q.limit + 1)
       .offset(offset);
     const page = pageOf(rows, q.limit, offset);
-    return { items: page.items.map(attackerJson), next_cursor: page.next_cursor };
+    const assets = await realAssetsTouched(
+      project.id,
+      page.items.map((a) => a.id),
+    );
+    return {
+      items: page.items.map((a) => ({
+        ...attackerJson(a),
+        real_assets_touched: assets.get(a.id) ?? [],
+      })),
+      next_cursor: page.next_cursor,
+    };
   });
 
   app.get('/v1/attackers/:aid', auth, async (req) => {
@@ -69,8 +94,10 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
       select event_type, count(*)::int as n, min(occurred_at) as first_at, max(occurred_at) as last_at
       from events where attacker_id = ${a.id}::uuid group by event_type order by min(occurred_at)
     `) as unknown as { event_type: string; n: number; first_at: Date; last_at: Date }[];
+    const assets = await realAssetsTouched(a.projectId, [a.id]);
     return {
       ...attackerJson(a),
+      real_assets_touched: assets.get(a.id) ?? [],
       incidents: incs.map(toIncidentSummary),
       activity: timeline.map((t) => ({
         event_type: t.event_type,
@@ -112,7 +139,7 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
     const { project } = await projectAccess(req, (req.params as { pid: string }).pid);
     const rows = (await rawSql`
       select d.id, d.decoy_key, d.type, d.mount, d.persona, d.declared_posture, d.status, d.last_event_at, d.last_heartbeat_at,
-             s.id as sensor_id, s.hostname, s.status as sensor_status,
+             s.id as sensor_id, s.hostname, s.status as sensor_status, s.agent_version, s.applied_policy_version,
              (select coalesce(sum(count),0)::int from events e where e.decoy_id = d.id and e.received_at > now() - interval '24 hours') as events_24h
       from decoys d join sensors s on s.id = d.sensor_id
       where d.project_id = ${project.id}::uuid order by d.type, d.decoy_key
@@ -129,6 +156,8 @@ export async function insightRoutes(app: FastifyInstance): Promise<void> {
         last_event_at: iso(r.last_event_at as Date | null),
         last_heartbeat_at: iso(r.last_heartbeat_at as Date | null),
         sensor: { id: r.sensor_id, hostname: r.hostname, status: r.sensor_status },
+        agent_version: r.agent_version,
+        policy_version: r.applied_policy_version,
         events_24h: r.events_24h,
       })),
     };

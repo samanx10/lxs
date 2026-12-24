@@ -168,6 +168,23 @@ test('build writes the compose file + .lxs, and --check detects drift', async ()
   assert.equal(await runBuild({ cwd: dir, check: true, log }), 0);
 });
 
+test('build replaces the empty directories Docker leaves for missing mounts, and only those', async () => {
+  const dir = project(CONFIG);
+  const file = path.join(dir, '.lxs/secrets/honeytokens.json');
+  fs.mkdirSync(file, { recursive: true });
+  assert.equal(await runBuild({ cwd: dir, log: () => undefined }), 0);
+  assert.ok(fs.statSync(file).isFile());
+
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  fs.writeFileSync(path.join(file, 'keep.txt'), 'mine');
+  await assert.rejects(
+    runBuild({ cwd: dir, log: () => undefined }),
+    /honeytokens\.json is a directory/,
+  );
+  assert.ok(fs.existsSync(path.join(file, 'keep.txt')));
+});
+
 test('build refuses when secrets are not git-ignored, the service is missing, or a key is in the config', async () => {
   const quiet = () => undefined;
   const a = project(CONFIG);

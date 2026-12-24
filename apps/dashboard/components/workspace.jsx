@@ -3,7 +3,7 @@ import { ShieldBan } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { activeProjectName, api, PROJECT } from "@/lib/core";
-import { credentialText } from "@/lib/data";
+import { assetName, credentialText, honeytokenName } from "@/lib/data";
 import { EVENT_LABEL, eventTone } from "@/lib/labels";
 import { toast } from "@/lib/toast";
 import { clock, cn, stamp } from "@/lib/utils";
@@ -73,9 +73,9 @@ export function describeEvent(e) {
     case "db.command":
       return f.command ? `$ ${f.command}` : e.dst_service;
     case "honeytoken.use":
-      return `${f.authorization || f.token || "token"} → ${f.method || "GET"} ${f.url || ""} ${f.status_code || ""}`;
+      return `${f.authorization || honeytokenName(f) || "token"} → ${f.method || "GET"} ${f.url || ""} ${f.status_code || ""}`;
     case "asset.access":
-      return `${f.method || "GET"} ${f.url || e.dst_service} → ${f.status_code || ""}${f.asset ? ` · ${f.asset}` : ""}`;
+      return `${f.method || "GET"} ${f.url || e.dst_service} → ${f.status_code || ""}${assetName(f) ? ` · ${assetName(f)}` : ""}`;
     case "asset.blocked":
       return `${f.method || ""} ${f.url || e.dst_service} → ${f.status_code || 403} (${f.reason || "blocked"})`;
     case "connection.open":
@@ -164,7 +164,7 @@ export function BlockModal({ open, onClose, ip, incident, onDone }) {
         });
       }
       toast(
-        `Block applied. ${ip} will be refused on its next request`,
+        `Block sent. ${ip} will be refused within a few seconds`,
         "success",
         `Blocked for ${durationLabel(hours)} · written to the audit log`,
       );
@@ -200,7 +200,8 @@ export function BlockModal({ open, onClose, ip, incident, onDone }) {
           ) : (
             "this project"
           )}
-          . Its next request will be refused. One row is written to the audit log.
+          . Its requests are refused as soon as the sensors pick it up, usually within a few
+          seconds. One row is written to the audit log.
         </p>
         <Field label="Duration" htmlFor="blk-dur">
           <Select

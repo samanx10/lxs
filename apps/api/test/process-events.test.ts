@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { ChainResult } from '../src/worker/detection.js';
-import { shouldOpenIndividualIncident } from '../src/worker/process-events.js';
+import { shouldOpenIndividualIncident, stickyDetections } from '../src/worker/process-events.js';
 
 const result = (overrides: Partial<ChainResult> = {}): ChainResult => ({
   detections: [],
@@ -91,6 +91,32 @@ describe('individual incident promotion policy', () => {
         }),
       ),
       false,
+    );
+  });
+});
+
+describe('stickyDetections', () => {
+  type Stored = Parameters<typeof stickyDetections>[0][number];
+  const stored = (ruleId: string, evidenceEventIds: string[]): Stored =>
+    ({
+      ruleId,
+      points: 10,
+      reason: ruleId,
+      techniques: [],
+      stage: null,
+      floor: null,
+      evidenceEventIds,
+    }) as unknown as Stored;
+
+  it('re-derives a detection whose evidence is all in the chain', () => {
+    assert.deepEqual(stickyDetections([stored('R04', ['a', 'b'])], new Set(['a', 'b', 'c'])), []);
+  });
+
+  it('keeps one whose evidence fell out of the chain', () => {
+    const kept = stickyDetections([stored('R04', ['a']), stored('R16', ['z'])], new Set(['a']));
+    assert.deepEqual(
+      kept.map((d) => [d.rule_id, d.points, d.evidence_event_ids]),
+      [['R16', 10, ['z']]],
     );
   });
 });
