@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Signal is one report posted to ds-agent at POST /v1/signals.
@@ -28,12 +30,28 @@ type Signal struct {
 const (
 	queueMax   = 1000
 	batchMax   = 200
+	batchBytes = 200 << 10 // ds-agent refuses larger bodies
+	pathMax    = 2048
 	rateWindow = time.Minute
 )
 
 func isoNow(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
 
+// cutPath keeps at most pathMax bytes, never splitting a character. An over-long path is reported
+// short rather than refused: the client chose it.
+func cutPath(p string) string {
+	if len(p) <= pathMax {
+		return p
+	}
+	n := pathMax
+	for n > pathMax-utf8.UTFMax && !utf8.RuneStart(p[n]) {
+		n--
+	}
+	return strings.Clone(p[:n])
+}
+
 func (m *Middleware) push(s Signal) {
+	s.Path = cutPath(s.Path)
 	m.qmu.Lock()
 	if len(m.queue) >= queueMax {
 		m.queue = m.queue[1:]
@@ -65,26 +83,47 @@ func (m *Middleware) rateAllow(ip, key string, now time.Time) bool {
 	return true
 }
 
+// flush posts the queue, one batch after another, and stops at the first batch the agent does not take.
 func (m *Middleware) flush(ctx context.Context) {
+	for m.flushBatch(ctx) {
+	}
+}
+
+// flushBatch posts one batch and reports whether it was accepted and more is waiting.
+func (m *Middleware) flushBatch(ctx context.Context) (more bool) {
 	if !m.active.Load() {
-		return
+		return false
 	}
 	m.qmu.Lock()
 	if len(m.queue) == 0 && m.dropped == 0 {
 		m.qmu.Unlock()
-		return
+		return false
 	}
-	n := min(len(m.queue), batchMax)
+	// Up to batchMax signals and batchBytes, always at least one.
+	var encoded []json.RawMessage
+	n, size := 0, 0
+	for n < len(m.queue) && n < batchMax {
+		b, _ := json.Marshal(m.queue[n])
+		size += len(b) + 1
+		if n > 0 && size > batchBytes {
+			break
+		}
+		encoded = append(encoded, b)
+		n++
+	}
 	batch := append([]Signal(nil), m.queue[:n]...)
 	m.queue = m.queue[n:]
 	dropCount := m.dropped
 	m.dropped = 0
 	m.qmu.Unlock()
 
+	if encoded == nil {
+		encoded = []json.RawMessage{}
+	}
 	body, _ := json.Marshal(struct {
-		Signals []Signal `json:"signals"`
-		Dropped int      `json:"dropped"`
-	}{batch, dropCount})
+		Signals []json.RawMessage `json:"signals"`
+		Dropped int               `json:"dropped"`
+	}{encoded, dropCount})
 	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, "http://ds-agent/v1/signals", bytes.NewReader(body))
@@ -94,13 +133,23 @@ func (m *Middleware) flush(ctx context.Context) {
 		m.errors.Add(1)
 		m.requeue(batch, dropCount)
 		m.warnOnce("agent", "agent socket unreachable; failing open (signals are buffered and retried).")
-		return
+		return false
 	}
 	_, _ = io.Copy(io.Discard, resp.Body)
 	resp.Body.Close()
 	if resp.StatusCode >= 500 {
 		m.requeue(batch, dropCount)
+		return false
 	}
+	m.qmu.Lock()
+	defer m.qmu.Unlock()
+	if resp.StatusCode >= 400 {
+		// The agent will never take this batch: count it, so the loss shows up on the platform.
+		m.dropped += len(batch) + dropCount
+		m.warnOnce("refused", "ds-agent refused "+strconv.Itoa(len(batch))+" signals (HTTP "+strconv.Itoa(resp.StatusCode)+").")
+		return false
+	}
+	return len(m.queue) > 0
 }
 
 func (m *Middleware) requeue(batch []Signal, dropCount int) {

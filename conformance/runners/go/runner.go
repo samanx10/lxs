@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
@@ -219,6 +220,9 @@ func buildConfig(v *Vector, runDir string) falsedoor.Config {
 			cfg.Decoys = append(cfg.Decoys, falsedoor.Decoy{Type: "web-bait", Path: d.Path, ID: d.ID, Template: "dotenv"})
 		}
 	}
+	for _, a := range v.Config.Assets {
+		cfg.Assets = append(cfg.Assets, falsedoor.Asset{Pattern: a.Pattern, Name: a.Name, Critical: a.Critical})
+	}
 	return cfg
 }
 
@@ -231,6 +235,7 @@ func RunVector(v *Vector, framework string) (problems []string, err error) {
 	defer os.RemoveAll(runDir)
 	agent, err := falsedoortest.StartFakeAgent(falsedoortest.Options{
 		RunDir: runDir, FakeDecoy: true, Blocklist: v.Policy.Blocklist, Allowlist: v.Policy.Allowlist,
+		Watchlist: v.Policy.Watchlist,
 	})
 	if err != nil {
 		return nil, err
@@ -307,5 +312,41 @@ func RunVector(v *Vector, framework string) (problems []string, err error) {
 			problems = append(problems, fmt.Sprintf("expected blocked %d, got status %d (app hits %d, decoy hits %d)", e.Status, status, len(hits), len(decoys)))
 		}
 	}
+	if len(e.Signal) > 0 {
+		if p := checkSignal(e.Signal, agent); p != "" {
+			problems = append(problems, p)
+		}
+	}
 	return problems, nil
+}
+
+func checkSignal(raw json.RawMessage, agent *falsedoortest.FakeAgent) string {
+	var want *SignalExpect
+	if err := json.Unmarshal(raw, &want); err != nil {
+		return "signal: " + err.Error()
+	}
+	wait := 3 * time.Second // signals are flushed every 0.5 s
+	if want == nil {
+		wait = 700 * time.Millisecond
+	}
+	deadline := time.Now().Add(wait)
+	for len(agent.Signals()) == 0 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	got := agent.Signals()
+	if want == nil {
+		if len(got) > 0 {
+			return fmt.Sprintf("signal: expected none, got %+v", got[0])
+		}
+		return ""
+	}
+	asset := ""
+	if want.Asset != nil {
+		asset = *want.Asset
+	}
+	if len(got) == 0 || got[0].Kind != want.Kind || got[0].Asset != asset ||
+		(got[0].Critical != nil && *got[0].Critical) != want.Critical {
+		return fmt.Sprintf("signal: expected %s, got %+v", raw, got)
+	}
+	return ""
 }

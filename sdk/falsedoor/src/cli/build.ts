@@ -11,6 +11,7 @@ import { type HoneytokenFile, parseHoneytokenFile } from '../generate/honeytoken
 import { COMPOSE_FILE, generateAll } from '../generate/index.js';
 import type { ResolvedConfig } from '../types.js';
 import { loadYamlConfig } from '../yaml-config.js';
+import { DOCKERIGNORE_ENTRIES, readText, secretsInBuildContext } from './dockerignore.js';
 
 export interface BuildOptions {
   cwd: string;
@@ -22,7 +23,7 @@ export interface BuildOptions {
   log?: (msg: string) => void;
 }
 
-const CONFIG_CANDIDATES = [
+export const CONFIG_CANDIDATES = [
   'decoy.config.ts',
   'decoy.config.mts',
   'decoy.config.js',
@@ -31,7 +32,7 @@ const CONFIG_CANDIDATES = [
 ];
 /** Language-neutral config files, used when no decoy.config.* exists. */
 const YAML_CANDIDATES = ['falsedoor.yaml', 'falsedoor.yml'];
-const COMPOSE_CANDIDATES = [
+export const COMPOSE_CANDIDATES = [
   'docker-compose.yml',
   'docker-compose.yaml',
   'compose.yml',
@@ -202,6 +203,15 @@ export function validateProject(
         `Add it to .gitignore (\`npx falsedoor init\` does this) before building.`,
       );
     }
+  }
+  const image =
+    composePath &&
+    secretsInBuildContext(cwd, path.basename(composePath), cfg.options.service, readText);
+  if (image && image.exposed.length > 0) {
+    warnings.push(
+      `${image.exposed.join(' and ')} would be copied into the '${cfg.options.service}' image: ` +
+        `add ${DOCKERIGNORE_ENTRIES.join(' and ')} to ${path.relative(cwd, image.ignoreFile)}`,
+    );
   }
   return { warnings, composePath };
 }

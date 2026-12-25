@@ -139,6 +139,7 @@ test('the prompted key goes to .env.falsedoor only and is never logged', async (
     service: 'app',
     preset: 'shop',
     interactive: true,
+    promptProxies: async () => '',
     promptKey: async () => {
       asked++;
       return `  ${KEY}  `;
@@ -160,6 +161,7 @@ test('the prompted key goes to .env.falsedoor only and is never logged', async (
     cwd: dir,
     service: 'app',
     interactive: true,
+    promptProxies: async () => '',
     promptKey: async () => {
       asked++;
       return '';
@@ -196,6 +198,7 @@ test('a skipped prompt leaves the placeholder; a malformed key is refused', asyn
     cwd: dir,
     service: 'app',
     interactive: true,
+    promptProxies: async () => '',
     promptKey: async () => '',
     env: {},
     log: quiet,

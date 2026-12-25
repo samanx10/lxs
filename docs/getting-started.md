@@ -42,8 +42,11 @@ The example app in `examples/acme-shop` is an ordinary Express shop with a real
 ```bash
 cd examples/acme-shop
 # falsedoor is already a workspace dependency here; for your own app see sdk/falsedoor/README.md
-npx falsedoor init
+npx falsedoor init --service shop --endpoint http://host.docker.internal:8080
 ```
+
+The agent runs in a container, so `localhost` there is not your machine: `host.docker.internal` is, and the generated
+compose file maps it on Linux too. On Linux the API must also listen on more than loopback, or the agent cannot reach it.
 
 `init` writes two files. `decoy.config.ts` is yours to edit:
 
@@ -53,7 +56,7 @@ import { Falsedoor } from 'falsedoor';
 const t = new Falsedoor({
   service: 'shop',           // this app's service name in docker-compose.yml
   mode: 'enforce',           // 'monitor' never blocks, even if the platform asks
-  trustProxy: ['loopback'],  // only if a reverse proxy sits in front
+  // trustProxy: 1,          // REQUIRED if a reverse proxy, load balancer or CDN is in front
   allowlist: ['10.0.0.0/8'], // your own scanners and uptime monitors
 });
 
@@ -92,7 +95,7 @@ shared by several apps), write the same content as `falsedoor.yaml` and delete `
 # yaml-language-server: $schema=./node_modules/falsedoor/schema/falsedoor.schema.json
 service: shop
 mode: enforce
-trustProxy: [loopback]
+# trustProxy: 1   # required if a reverse proxy, load balancer or CDN is in front
 allowlist: [10.0.0.0/8]
 
 decoys:

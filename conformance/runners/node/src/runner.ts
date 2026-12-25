@@ -25,8 +25,9 @@ export interface Vector {
     trustProxy: false | number | string[];
     allowlist: string[];
     decoys: Array<{ id: string; path: string; prefix: boolean }>;
+    assets?: Array<{ pattern: string; name: string; critical: boolean }>;
   };
-  policy: { blocklist: string[]; allowlist: string[] };
+  policy: { blocklist: string[]; allowlist: string[]; watchlist?: string[] };
   request: {
     method: string;
     target: string;
@@ -46,6 +47,7 @@ export interface Vector {
       headers?: HeaderAssertions;
     };
     status?: number;
+    signal?: { kind: string; asset?: string | null; critical?: boolean } | null;
     frameworkMayReject?: boolean;
   };
 }
@@ -225,6 +227,11 @@ function buildFalsedoor(v: Vector, runDir: string): Falsedoor {
     if (d.prefix) t.create('web-admin', p, { id: d.id });
     else t.create('web-bait', p, { id: d.id, template: 'dotenv' });
   }
+  for (const a of v.config.assets ?? [])
+    t.asset(a.pattern as `/${string}`, {
+      name: a.name,
+      criticality: a.critical ? 'critical' : 'normal',
+    });
   return t;
 }
 
@@ -258,6 +265,7 @@ export async function runVector(v: Vector, framework: Framework): Promise<string
     fakeDecoy: true,
     blocklist: v.policy.blocklist,
     allowlist: v.policy.allowlist,
+    watchlist: v.policy.watchlist,
   });
   const t = buildFalsedoor(v, runDir);
   let app: App | null = null;
@@ -310,6 +318,20 @@ export async function runVector(v: Vector, framework: Framework): Promise<string
       problems.push(
         `expected blocked ${e.status}, got status ${status} (app hits ${appHits}, decoy hits ${decoyHits})`,
       );
+    }
+    if (e.signal !== undefined) {
+      const end = Date.now() + (e.signal === null ? 700 : 3000); // signals are flushed every 0.5 s
+      while (agent.signals.length === 0 && Date.now() < end)
+        await new Promise((r) => setTimeout(r, 10));
+      const s = agent.signals[0];
+      const got = s && { kind: s.kind, asset: s.asset ?? null, critical: s.critical ?? false };
+      const want = e.signal && { asset: null, critical: false, ...e.signal };
+      if (
+        got?.kind !== want?.kind ||
+        got?.asset !== want?.asset ||
+        got?.critical !== want?.critical
+      )
+        problems.push(`signal: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
     }
     return problems;
   } finally {

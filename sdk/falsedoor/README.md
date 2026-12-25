@@ -46,6 +46,30 @@ app.use(decoys.express()); // must be the first middleware
 // Fastify: await fastify.register(decoys.fastify());
 ```
 
+### Plain JavaScript
+
+`init` writes `decoy.config.cjs` (or `.mjs` when `package.json` has `"type": "module"`) if the project does not
+use TypeScript. Same content, loadable by Node as it is:
+
+```js
+// server.js (CommonJS)
+const decoys = require('./decoy.config.cjs');
+app.use(decoys.express());
+```
+
+### WebSockets
+
+An HTTP upgrade never passes through Express middleware, so check it yourself or a blocked client can still open a
+socket. `refuseUpgrade` answers 403 and returns true for a blocked client:
+
+```ts
+server.on('upgrade', (req, socket, head) => {
+  if (decoys.refuseUpgrade(req, socket)) return;
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
+// or, when ws owns the server: new WebSocketServer({ server, verifyClient: ({ req }) => !decoys.isBlocked(req) })
+```
+
 `create('ssh', '/admin')` and `create('web-admin', 2222)` are compile-time errors (overloads) and runtime errors with a
 hint for JavaScript users. A declarative alternative is `defineConfig({ decoys: [...], assets: [...] })`.
 
@@ -117,7 +141,10 @@ It fails open: an unreachable agent never breaks the app, an unreachable decoy y
 ## Client IP and `trustProxy`
 
 By default the client is the socket address and `X-Forwarded-For` is ignored, because the client can write anything
-into it. Behind a reverse proxy, tell the SDK which hops to trust:
+into it. **Behind a reverse proxy, load balancer or CDN you must set it**: otherwise every visitor has the proxy's
+address. The SDK warns when it sees proxy headers without `trustProxy`, and refuses to block a private or loopback
+address in that state (it would block everyone), but it cannot tell a CDN's public address from a client's. Tell the
+SDK which hops to trust:
 
 | `trustProxy` | Client address |
 |---|---|
@@ -155,16 +182,19 @@ A denied connection is recorded but is not treated as a touch on the asset.
 
 | Command | |
 |---|---|
-| `falsedoor init [--service <name>] [--preset <name>] [--endpoint <url>] [--key <key>] [--no-input] [--force]` | scaffold `decoy.config.ts`, `.env.falsedoor(.example)`, `.gitignore` entries |
+| `falsedoor init [--service <name>] [--preset <name>] [--endpoint <url>] [--key <key>] [--trust-proxy <n>] [--no-input] [--force]` | scaffold the decoy config, `.env.falsedoor(.example)`, `.gitignore` and `.dockerignore` entries |
 | `falsedoor doctor [--json]` | check everything a first run needs; exits 1 if any check fails |
 | `falsedoor build [--config <file>] [--out <file>] [--check]` | validate `decoy.config.ts` or `falsedoor.yaml` and generate; `--check` exits 1 if committed output is stale |
 | `falsedoor selftest [--report]` | `docker inspect` / `docker exec` containment probes; `--report` forwards the result through the agent |
 
 ### `falsedoor init`
 
-- **Endpoint.** `FALSEDOOR_ENDPOINT` defaults to the hosted platform (`DEFAULT_ENDPOINT` in `src/cli/init.ts`).
+- **Endpoint.** `FALSEDOOR_ENDPOINT` defaults to a placeholder until the hosted platform has an address
+  (`DEFAULT_ENDPOINT` in `src/cli/init.ts`); `doctor` fails on it.
   `--endpoint`, then env `FALSEDOOR_ENDPOINT`, then a value already in `.env.falsedoor` win over it. Self-hosters pass
-  `--endpoint http://localhost:4000`.
+  their API's URL. For an API on the same machine that is `http://host.docker.internal:8080`, not `localhost`: the
+  agent runs in a container.
+- **Proxies.** On a terminal, init asks how many proxies sit in front of the app; in CI use `--trust-proxy <n>`.
 - **Key.** On a terminal, init asks for the ingest key with hidden input (Enter skips). In CI use `--key` or env
   `FALSEDOOR_INGEST_KEY`; `--no-input` never prompts. The key is written only to `.env.falsedoor` (mode 600, git-ignored before it
   is written), never to `decoy.config.ts`, never to the log. Re-running init keeps an existing key.
@@ -190,8 +220,10 @@ One line per check (`✓` pass, `✗` fail, `!` warning or skipped), one `fix:` 
 | `compose` | `docker compose version` is v2+ |
 | `config` | `decoy.config.ts` loads and validates |
 | `ports` | the host ports of network decoys are free (or held by the running `ds-*` containers) |
+| `proxy` | warns when `trustProxy` is off but the compose file runs a proxy, or the app publishes no port |
+| `dockerignore` | `.env.falsedoor` and `.falsedoor/secrets` are kept out of the app's image |
 | `env` | `.env.falsedoor` has a URL in `FALSEDOOR_ENDPOINT` and a real (non-placeholder) `FALSEDOOR_INGEST_KEY` |
-| `endpoint` | `GET $FALSEDOOR_ENDPOINT/healthz` is 2xx |
+| `endpoint` | `GET $FALSEDOOR_ENDPOINT/healthz` is 2xx, and the address is not `localhost` |
 | `key` | `GET /v1/agent/whoami` with the key (read-only; falls back to `GET /v1/agent/policy` on older servers) |
 | `images` | every image in `falsedoor.compose.yml` is present locally (`docker image inspect`) or pullable (`docker manifest inspect`) |
 | `build` | `falsedoor build --check`: the committed output matches the config |

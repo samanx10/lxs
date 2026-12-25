@@ -2,11 +2,21 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
 import { FalsedoorConfigError } from '../errors.js';
 import { COMPOSE_FILE } from '../generate/index.js';
 import type { ResolvedConfig } from '../types.js';
-import { findConfig, loadShield, runBuild } from './build.js';
-import { ENV_FILE, isPlaceholderKey, KEY_PATTERN, parseEnvFile } from './init.js';
+import { COMPOSE_CANDIDATES, findConfig, loadShield, runBuild } from './build.js';
+import { DOCKERIGNORE_ENTRIES, secretsInBuildContext } from './dockerignore.js';
+import {
+  DEFAULT_ENDPOINT,
+  ENV_FILE,
+  isLocalhostUrl,
+  isPlaceholderKey,
+  KEY_PATTERN,
+  LOCALHOST_HINT,
+  parseEnvFile,
+} from './init.js';
 
 /**
  * `falsedoor doctor`: everything that has to be true before `docker compose up` produces a first
@@ -370,6 +380,16 @@ export function hostEndpoint(endpoint: string): string {
 export async function checkEndpoint(d: DoctorDeps, endpoint?: string): Promise<CheckResult> {
   const title = 'Platform endpoint reachable';
   if (!endpoint) return warn('endpoint', title, `skipped: no FALSEDOOR_ENDPOINT in ${ENV_FILE}`);
+  if (endpoint === DEFAULT_ENDPOINT)
+    return fail(
+      'endpoint',
+      title,
+      `${endpoint} is a placeholder`,
+      `Set FALSEDOOR_ENDPOINT in ${ENV_FILE} to your platform's API URL`,
+    );
+  // This check runs on the host, so it would pass; the agent container would still never connect.
+  if (isLocalhostUrl(endpoint))
+    return fail('endpoint', title, `${endpoint} cannot be reached by ds-agent`, LOCALHOST_HINT);
   try {
     const r = await d.http(`${hostEndpoint(endpoint)}/healthz`);
     if (r.status >= 200 && r.status < 300) return ok('endpoint', title, `${endpoint}/healthz`);
@@ -493,6 +513,67 @@ export async function checkBuild(d: DoctorDeps, configOk: boolean): Promise<Chec
   }
 }
 
+const PROXY_IMAGE = /(^|[/_-])(nginx|traefik|caddy|haproxy|envoy|cloudflared|httpd)([:@/_-]|$)/i;
+
+const composeName = (d: DoctorDeps): string | undefined =>
+  COMPOSE_CANDIDATES.find((c) => d.readFile(path.join(d.cwd, c)) !== null);
+
+/** trustProxy unset while the compose file shows a proxy: every visitor would share one address. */
+export function checkProxy(d: DoctorDeps, cfg: ResolvedConfig | null): CheckResult {
+  const title = 'Client addresses (trustProxy)';
+  if (!cfg) return warn('proxy', title, 'skipped: the config did not load');
+  const t = cfg.options.trustProxy;
+  if (t !== false) return ok('proxy', title, `trustProxy: ${JSON.stringify(t)}`);
+  const fix =
+    'Set trustProxy: 1 in the config (one proxy, load balancer or CDN in front of the app). Without it nobody behind the proxy can be blocked';
+  const file = composeName(d);
+  try {
+    const doc = parseYaml(file ? (d.readFile(path.join(d.cwd, file)) ?? '') : '') as {
+      services?: Record<string, { image?: unknown; ports?: unknown[] } | null>;
+    } | null;
+    const services = doc?.services ?? {};
+    const proxy = Object.entries(services).find(
+      ([name, s]) => name !== cfg.options.service && PROXY_IMAGE.test(String(s?.image ?? '')),
+    );
+    if (proxy)
+      return warn(
+        'proxy',
+        title,
+        `${file} runs a proxy (${proxy[0]}) but trustProxy is not set`,
+        fix,
+      );
+    const own = services[cfg.options.service];
+    if (own && !own.ports?.length)
+      return warn(
+        'proxy',
+        title,
+        `'${cfg.options.service}' publishes no port, so something in front of it must be a proxy, but trustProxy is not set`,
+        fix,
+      );
+  } catch {
+    /* an invalid compose file is reported by the build check */
+  }
+  return ok(
+    'proxy',
+    title,
+    'clients connect directly; set trustProxy if a proxy or CDN is in front',
+  );
+}
+
+export function checkImageSecrets(d: DoctorDeps, cfg: ResolvedConfig | null): CheckResult {
+  const title = 'Secrets stay out of the app image';
+  if (!cfg) return warn('dockerignore', title, 'skipped: the config did not load');
+  const file = composeName(d);
+  const r = file ? secretsInBuildContext(d.cwd, file, cfg.options.service, d.readFile) : null;
+  if (!r || r.exposed.length === 0) return ok('dockerignore', title);
+  return fail(
+    'dockerignore',
+    title,
+    `${r.exposed.join(', ')} would be copied into the image by COPY`,
+    `Add ${DOCKERIGNORE_ENTRIES.join(' and ')} to ${path.relative(d.cwd, r.ignoreFile)}`,
+  );
+}
+
 /* ─────────────────────────────────── orchestration ─────────────────────────────────── */
 
 export function resolveDeps(cwd: string, partial: Partial<DoctorDeps> = {}): DoctorDeps {
@@ -516,12 +597,27 @@ export async function runChecks(d: DoctorDeps): Promise<CheckResult[]> {
   const dockerUp = daemon.status === 'ok';
   const { result: config, cfg } = await checkConfig(d);
   const ports = await checkPorts(d, cfg, dockerUp);
+  const proxy = checkProxy(d, cfg);
   const env = readEnv(d);
+  const secrets = checkImageSecrets(d, cfg);
   const endpoint = await checkEndpoint(d, env.endpoint);
   const key = await checkKey(d, endpoint.status === 'ok' ? env.endpoint : undefined, env.key);
   const images = await checkImages(d, dockerUp);
   const build = await checkBuild(d, config.status === 'ok');
-  return [docker, daemon, compose, config, ports, env.result, endpoint, key, images, build];
+  return [
+    docker,
+    daemon,
+    compose,
+    config,
+    ports,
+    proxy,
+    env.result,
+    secrets,
+    endpoint,
+    key,
+    images,
+    build,
+  ];
 }
 
 const MARK: Record<CheckStatus, string> = { ok: '✓', fail: '✗', warn: '!' };

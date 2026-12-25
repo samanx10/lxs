@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import {
   resolveAsset,
   resolveHoneytokens,
@@ -143,6 +144,19 @@ export class Falsedoor {
     return (req, res, next) => {
       if (this.core.process(req, res) === 'pass') next();
     };
+  }
+
+  /**
+   * True when the client is blocked. WebSocket upgrades never pass through Express middleware, so
+   * check them yourself, e.g. with ws: `verifyClient: ({ req }) => !decoys.isBlocked(req)`.
+   */
+  isBlocked(req: IncomingMessage): boolean {
+    return this.core.isBlocked(req);
+  }
+
+  /** First line of a `server.on('upgrade')` listener: `if (decoys.refuseUpgrade(req, socket)) return;` */
+  refuseUpgrade(req: IncomingMessage, socket: Duplex): boolean {
+    return this.core.refuseUpgrade(req, socket);
   }
 
   /** Stop the policy poller and signal flusher (both are unref'd, so this is only needed in tests / graceful shutdown). */

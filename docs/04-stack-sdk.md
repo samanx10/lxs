@@ -236,7 +236,8 @@ networks:
       com.docker.network.bridge.enable_ip_masquerade: "false"
       com.docker.network.bridge.enable_icc: "false"
     ipam:
-      config: [{ subnet: 172.31.250.0/24 }]
+      config:
+        - subnet: ${FALSEDOOR_TRAP_SUBNET:-172.31.250.0/24}
   ds_uplink:
     driver: bridge
 

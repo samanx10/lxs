@@ -12,7 +12,9 @@
 package falsedoor
 
 import (
+	"bufio"
 	"context"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -165,7 +167,7 @@ func (m *Middleware) Handler(next http.Handler) http.Handler {
 			return
 		}
 		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
+		next.ServeHTTP(sw.withOptional(), r)
 		done(sw.status)
 	})
 }
@@ -224,7 +226,10 @@ func (m *Middleware) decide(w http.ResponseWriter, r *http.Request) (act action,
 	target := originForm(r.RequestURI)
 	path := matchPath(target)
 
-	if m.cfg.enforce && pol.blocked(c.addr) {
+	proxied := m.undeclaredProxy(r) // warns before the first block
+	if m.cfg.enforce && pol.blocked(c.addr) && proxied {
+		m.warnOnce("proxyblock", "NOT blocking "+c.String()+": it is a reverse proxy, and blocking it would block every visitor. Set trustProxy (trustProxy: 1 for one proxy) so the real client is blocked instead.")
+	} else if m.cfg.enforce && pol.blocked(c.addr) {
 		now := time.Now()
 		ip := c.String()
 		if m.rateAllow(ip, "blocked "+path, now) {
@@ -309,6 +314,55 @@ func (s *statusWriter) WriteHeader(code int) {
 func (s *statusWriter) Write(b []byte) (int, error) {
 	s.wroteHeader = true
 	return s.ResponseWriter.Write(b)
+}
+
+// withOptional adds Flush and Hijack when the server's writer has them, so streaming and WebSocket
+// libraries that type-assert http.Flusher or http.Hijacker work for watched clients too.
+func (s *statusWriter) withOptional() http.ResponseWriter {
+	f, canFlush := s.ResponseWriter.(http.Flusher)
+	h, canHijack := s.ResponseWriter.(http.Hijacker)
+	switch {
+	case canFlush && canHijack:
+		return struct {
+			*statusWriter
+			http.Flusher
+			http.Hijacker
+		}{s, flusher{s, f}, hijacker{s, h}}
+	case canFlush:
+		return struct {
+			*statusWriter
+			http.Flusher
+		}{s, flusher{s, f}}
+	case canHijack:
+		return struct {
+			*statusWriter
+			http.Hijacker
+		}{s, hijacker{s, h}}
+	}
+	return s
+}
+
+type flusher struct {
+	s *statusWriter
+	f http.Flusher
+}
+
+func (f flusher) Flush() {
+	f.s.wroteHeader = true // the first flush sends the header
+	f.f.Flush()
+}
+
+type hijacker struct {
+	s *statusWriter
+	h http.Hijacker
+}
+
+func (h hijacker) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	c, rw, err := h.h.Hijack()
+	if err == nil && !h.s.wroteHeader {
+		h.s.status, h.s.wroteHeader = http.StatusSwitchingProtocols, true
+	}
+	return c, rw, err
 }
 
 func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }

@@ -28,6 +28,8 @@ export function renderCowrieCfg(spec: SshSpec): string {
 [honeypot]
 hostname = ${spec.hostname}
 log_path = var/log/cowrie
+# One append-only log: the image's guard.py truncates it at its size cap, which needs plain (not rotating) mode.
+logtype = plain
 state_path = var/lib/cowrie
 download_path = \${honeypot:state_path}/downloads
 etc_path = etc

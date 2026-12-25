@@ -452,7 +452,7 @@ func resolveConfig(c Config) (*resolvedConfig, error) {
 		if name == "" {
 			name = base
 		}
-		rc.assets = append(rc.assets, assetEntry{base: base, name: name, critical: a.Critical})
+		rc.assets = append(rc.assets, assetEntry{base: foldCase(base), name: name, critical: a.Critical})
 	}
 	// Longest pattern wins.
 	for i := 1; i < len(rc.assets); i++ {

@@ -152,10 +152,28 @@ type assetEntry struct {
 	critical bool
 }
 
-// assetMatcher: longest pattern wins; "/x/*" and "/x" both match /x and its sub-paths.
+// assetMatcher: longest pattern wins; "/x/*" and "/x" both match /x and its sub-paths. ASCII case is
+// ignored (base is already folded): routers such as Express do the same. Decoy paths stay case-sensitive.
 type assetMatcher struct{ assets []assetEntry }
 
+// foldCase lower-cases A-Z only, like the Node SDK.
+func foldCase(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			b := []byte(s)
+			for ; i < len(b); i++ {
+				if b[i] >= 'A' && b[i] <= 'Z' {
+					b[i] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
+}
+
 func (m *assetMatcher) match(path string) *assetEntry {
+	path = foldCase(path)
 	for i := range m.assets {
 		a := &m.assets[i]
 		if path == a.base || strings.HasPrefix(path, a.base+"/") {

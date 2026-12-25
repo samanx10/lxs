@@ -92,7 +92,7 @@ paths) is the config loader's job and is not covered by these vectors: vectors o
    for the whole path. Decoding is all or nothing.
 4. If the result is longer than one character and ends in `/`, remove that one `/`.
 
-Nothing else is normalised: matching is case-sensitive, `//` is not collapsed, `.` and `..`
+Nothing else is normalised: decoy matching is case-sensitive (asset names are not, section 2.7), `//` is not collapsed, `.` and `..`
 segments are not resolved, `;` parameters are kept, a decoded NUL is an ordinary character.
 
 **Matching.** A decoy matches when the match path equals its `path`, or, for `prefix: true`
@@ -219,6 +219,12 @@ In `enforce` mode a client whose address matches the blocklist gets `403`, `cont
 text/plain; charset=utf-8`, body `Forbidden` (generic: no product name). In `monitor` mode the
 blocklist is never applied.
 
+**Undeclared proxy.** With `trustProxy: false`, a request that carries `X-Forwarded-For`, `X-Real-IP`,
+`Forwarded` or `CF-Connecting-IP` and whose socket address is `loopback`, `uniquelocal` or `linklocal`
+came through a proxy nobody declared. Its address is shared by every visitor, so it is never blocked:
+log a warning and continue. From any other socket address the header may be forged by the client, so
+the blocklist applies as usual (a warning is still useful: it may be a CDN).
+
 Allowlist entries (in `config.allowlist` and in the policy `allowlist`) use the same CIDR syntax;
 an entry without `/` is a single address (`/32` or `/128`), and the policy allowlist also accepts
 the named ranges listed under `trustProxy` in section 2.4. Invalid entries are ignored. A `/0` entry
@@ -233,7 +239,7 @@ if ip in config.allowlist or ip in policy.allowlist:
     strip x-ds-*; pass_through                     # allowlisted: no blocking, no decoys
 target = origin_form(request-target)
 path = match_path(target)                          # 2.2
-if mode == enforce and ip in policy.blocklist:
+if mode == enforce and ip in policy.blocklist and not undeclared_proxy(request):
     blocked 403                                    # before decoys
 if decoy = match(path):
     proxy to ds-web                                # decoy (or 413 / 404 / 504)
@@ -242,11 +248,13 @@ strip x-ds-*; pass_through
 
 Any unexpected internal error fails open: strip `x-ds-*` and pass through.
 
-### 2.7 Signals (not covered by the vectors)
+### 2.7 Signals
 
 The middleware also reports to ds-agent with `POST /v1/signals` and the body
 `{"signals": [...], "dropped": n}`, batched (at most 200 per post, every 0.5 s, a bounded queue of
-1000, oldest dropped first, retried on failure):
+1000, oldest dropped first, retried on network errors and 5xx; a batch answered 4xx is dropped and added
+to `dropped`). Keep a body under 200 KiB and cut `path` to 2048 characters: a long path must never cost
+the rest of its batch:
 
 - `asset.blocked` when it returns 403 (at most once per client and path per minute);
 - `honeytoken.use` when the configured honeytoken header carries a value whose SHA-256 is in the
@@ -255,8 +263,11 @@ The middleware also reports to ds-agent with `POST /v1/signals` and the body
 - `asset.access` when a watchlisted client requests a path, after the response, with the status and
   the matching declared asset (at most once per client and path per minute).
 
-Each signal has `kind`, `ip`, `method`, `path` (the match path) and `ts` (ISO 8601). These are
-behaviours of the Node SDK that a port should copy, but they are outside the vector format.
+Each signal has `kind`, `ip`, `method`, `path` (the match path) and `ts` (ISO 8601).
+
+A watchlist entry is an address or a CIDR (`/0` is ignored); ds-agent sends the `/64` of an IPv6 source.
+An asset pattern `/x/*` or `/x` matches `/x` and everything below it, ignoring ASCII case; the longest
+pattern wins. Only `asset.access` is covered by the vectors (`assets.json`).
 
 ## 3. Vector format (v1, frozen)
 
@@ -305,7 +316,8 @@ A vector:
 | `name` | Unique across all files, stable; `[a-z0-9-]`. |
 | `description` | One sentence: the rule under test. |
 | `config` | Middleware configuration (section 2.1), fully spelled out. A runner applies no defaults. |
-| `policy` | The policy document the fake agent serves (`blocklist`, `allowlist`; `watchlist` and `honeytokens` are empty). |
+| `config.assets` | Optional list of `{pattern, name, critical}`. |
+| `policy` | The policy document the fake agent serves (`blocklist`, `allowlist`, optional `watchlist`; `honeytokens` is empty). |
 | `request.method` | Request method. |
 | `request.target` | The request-target exactly as written on the request line. |
 | `request.headers` | Header lines in order, as `[name, value]` pairs. Names may repeat (each pair is one line). |
@@ -315,6 +327,7 @@ A vector:
 | `expect.app.headers` | `pass_through` only: assertions on the headers the app receives. |
 | `expect.decoy` | `decoy` only: `id` (expected `x-ds-decoy-id`), `clientIp` (expected `x-ds-client-ip`), optional `method`, `target` (the request-target ds-web receives) and `headers`. |
 | `expect.status` | `blocked` only: the status the middleware answers with. |
+| `expect.signal` | Optional. The first signal the fake agent receives (`kind`, `asset`, `critical`), or `null` when none may arrive. |
 | `expect.frameworkMayReject` | Optional. The target is malformed enough that an HTTP server may answer 400 before any middleware runs (Fastify does for `%zz` and `%ff`; Go's `net/http` does for `%zz`). A runner accepts a 400 with no app and no decoy hit; if the middleware does run, the stated outcome applies. |
 
 Header assertions map a lower-case header name to:
@@ -362,19 +375,22 @@ A middleware conforms when every vector passes on every framework adapter it shi
 | `headers.json` | `x-ds-*` stripping on both outcomes, credential and hop-by-hop stripping on decoys, the `PHPSESSID` rule, the 64 KiB decoy body limit |
 | `client-ip.json` | `trustProxy` false / hop count / proxy list, spoofed and malformed `X-Forwarded-For`, IPv6 and IPv4-mapped canonicalisation |
 | `blocklist.json` | exact and CIDR entries, IPv4 and IPv6, mapped forms, invalid entries, blocking before decoys, blocking on the derived address |
+| `assets.json` | asset names reported for watchlisted clients: case, longest pattern, `/64` watchlist entries |
 | `mode.json` | `monitor` vs `enforce` |
 | `allowlist.json` | static and policy allowlists overriding the blocklist and decoys, `/0` entries ignored, spoof resistance |
 
 ## 5. Changelog
 
 - v1: initial format (80 vectors).
+- v1, 2026-12-25: optional `config.assets`, `policy.watchlist` and `expect.signal`; asset matching ignores
+  case; a proxy nobody declared is never blocked (90 vectors).
 
 ## 6. Implementations
 
 | Implementation | Adapters | Runner | Result |
 | --- | --- | --- | --- |
 | Node SDK (`sdk/falsedoor`) | Express, Fastify | `runners/node` (`pnpm --filter @falsedoor/conformance-node test`) | all vectors |
-| Go SDK (`sdk/go`) | `net/http`, chi, gin, echo | `runners/go` (`cd conformance/runners/go && go test ./...`) | all vectors (80/80 on each adapter) |
+| Go SDK (`sdk/go`) | `net/http`, chi, gin, echo | `runners/go` (`cd conformance/runners/go && go test ./...`) | all vectors (90/90 on each adapter) |
 
 The Go runner validates the vector files against `schema/vector.schema.json` by hand (standard
 library only), then sends each request byte for byte over TCP, sets the TCP peer address with a

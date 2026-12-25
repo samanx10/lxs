@@ -18,6 +18,8 @@ type policy struct {
 	blockExact  map[netip.Addr]struct{}
 	blockCIDRs  []netip.Prefix
 	watch       map[netip.Addr]struct{}
+	watch64     map[netip.Prefix]struct{} // IPv6 /64s: what ds-agent sends for an IPv6 source
+	watchCIDRs  []netip.Prefix            // any other prefix
 	honeytokens map[string]string
 	allow       *ipSet
 }
@@ -40,11 +42,25 @@ func (p *policy) blocked(a netip.Addr) bool {
 }
 
 func (p *policy) watched(a netip.Addr) bool {
-	if len(p.watch) == 0 || !a.IsValid() {
+	if !a.IsValid() {
 		return false
 	}
-	_, ok := p.watch[a]
-	return ok
+	if _, ok := p.watch[a]; ok {
+		return true
+	}
+	if len(p.watch64) > 0 && a.Is6() {
+		if net, err := a.Prefix(64); err == nil {
+			if _, ok := p.watch64[net]; ok {
+				return true
+			}
+		}
+	}
+	for _, c := range p.watchCIDRs {
+		if c.Contains(a) {
+			return true
+		}
+	}
+	return false
 }
 
 // stringList keeps the string items of a JSON array and ignores everything else.
@@ -81,6 +97,20 @@ func (m *Middleware) parsePolicy(body []byte, etag string) (*policy, error) {
 		}
 	}
 	for _, e := range stringList(doc["watchlist"]) {
+		if strings.IndexByte(e, '/') >= 0 {
+			c, ok := parseCIDR(e)
+			switch {
+			case !ok || c.Bits() == 0:
+			case c.Addr().Is6() && c.Bits() == 64:
+				if p.watch64 == nil {
+					p.watch64 = map[netip.Prefix]struct{}{}
+				}
+				p.watch64[c] = struct{}{}
+			default:
+				p.watchCIDRs = append(p.watchCIDRs, c)
+			}
+			continue
+		}
 		if a, ok := parseIP(e); ok {
 			if p.watch == nil {
 				p.watch = map[netip.Addr]struct{}{}
@@ -142,7 +172,12 @@ func (m *Middleware) refreshPolicy(ctx context.Context) {
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20+1))
-	if err != nil || len(body) > 4<<20 || resp.StatusCode != http.StatusOK {
+	if len(body) > 4<<20 {
+		m.errors.Add(1)
+		m.warnOnce("policysize", "the policy from ds-agent is over 4 MB and was ignored: new blocks are NOT being applied.")
+		return
+	}
+	if err != nil || resp.StatusCode != http.StatusOK {
 		if err != nil {
 			m.errors.Add(1)
 		}

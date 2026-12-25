@@ -12,6 +12,28 @@ Minor bump: contains a breaking configuration change (pre-1.0).
 - **`allowlist` rejects prefix length 0** (`0.0.0.0/0`, `::/0`): it would disable blocking entirely. The middleware
   also ignores such an entry in the allowlist polled from the platform.
 
+### Added
+
+- `isBlocked(req)` and `refuseUpgrade(req, socket)`: WebSocket upgrades skip middleware, so blocked clients could
+  still open a socket. See the README.
+- `init` writes `decoy.config.cjs` or `.mjs` in projects without TypeScript, asks how many proxies are in front of the
+  app (`--trust-proxy <n>`), and keeps the ingest key and honeytokens out of images through `.dockerignore`.
+- `doctor` checks `trustProxy`, `.dockerignore`, and endpoints the agent's container cannot reach.
+
+### Changed
+
+- With `trustProxy` unset, a private or loopback address that sends proxy headers is never blocked: it is a proxy, and
+  blocking it took the whole site down. The SDK logs a warning instead.
+- Asset patterns ignore ASCII case, so `/API/Payments` carries the asset's name. Decoy paths stay case-sensitive.
+- The CLI rejects unknown options and arguments.
+
+### Fixed
+
+- One URL over 2048 characters made the agent refuse a whole batch of signals. Refused batches now count as dropped.
+- A policy over 4 MB was ignored silently and stopped polling for good.
+- Decoy responses no longer carry the app's `X-Powered-By` header.
+- The Postgres decoy records queries, and the logs, recordings and downloads of all decoys have size limits.
+
 ### Migration
 
 ```ts

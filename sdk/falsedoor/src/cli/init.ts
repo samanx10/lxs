@@ -1,7 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline/promises';
+import { MAX_TRUSTED_HOPS } from '../config.js';
 import { FalsedoorConfigError } from '../errors.js';
 import { isPresetName, PRESET_NAMES, PRESETS, type PresetName } from '../presets/index.js';
+import { CONFIG_CANDIDATES } from './build.js';
+import { DOCKERIGNORE_ENTRIES, readText } from './dockerignore.js';
 
 /**
  * Where agents send events unless told otherwise (`--endpoint`, env FALSEDOOR_ENDPOINT, or an existing
@@ -29,6 +33,10 @@ export interface InitOptions {
   endpoint?: string;
   /** --key (also read from env FALSEDOOR_INGEST_KEY). */
   key?: string;
+  /** --trust-proxy: how many reverse proxies sit in front of the app. */
+  trustProxy?: string;
+  /** Asks how many proxies are in front of the app. Injected by tests. */
+  promptProxies?: () => Promise<string>;
   /** Prompt for the key when none was given. Defaults to "stdin and stdout are TTYs". */
   interactive?: boolean;
   /** Reads the key without echoing it. Injected by tests. */
@@ -103,6 +111,19 @@ export function upsertEnv(text: string, key: string, value: string): string {
   return `${text}${sep}${key}=${value}\n`;
 }
 
+/** The endpoint is used inside the ds-agent container, where localhost is the container itself. */
+export function isLocalhostUrl(url: string): boolean {
+  try {
+    const h = new URL(url).hostname;
+    return h === 'localhost' || h === '[::1]' || h === '0.0.0.0' || /^127\./.test(h);
+  } catch {
+    return false;
+  }
+}
+export const LOCALHOST_HINT =
+  'ds-agent runs in a container, where localhost is the container itself. For a platform on this ' +
+  'machine use --endpoint http://host.docker.internal:8080';
+
 export function isPlaceholderKey(v: string | undefined): boolean {
   return !v || v === PLACEHOLDER_KEY || /^ds_live_x+$/.test(v);
 }
@@ -158,6 +179,65 @@ export function promptHidden(
   });
 }
 
+/** Reads one visible line from the terminal. */
+async function promptLine(question: string): Promise<string> {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return await rl.question(question);
+  } finally {
+    rl.close();
+  }
+}
+
+function proxyCount(v: string | undefined): number {
+  const t = (v ?? '').trim();
+  if (/^\d+$/.test(t || '0') && Number(t) <= MAX_TRUSTED_HOPS) return Number(t);
+  throw new FalsedoorConfigError(
+    'E_TRUST_PROXY',
+    `'${t}' is not a number of proxies (0 to ${MAX_TRUSTED_HOPS}).`,
+    'Use 0 when clients connect to the app directly, 1 for one nginx, load balancer or CDN in front.',
+  );
+}
+
+/**
+ * The config file to write: the existing one, or decoy.config.ts, or for a package.json project
+ * without TypeScript a .cjs / .mjs file that plain Node can load.
+ */
+export function configFileName(cwd: string): { name: string; exists: boolean } {
+  const found = CONFIG_CANDIDATES.find((c) => fs.existsSync(path.join(cwd, c)));
+  if (found) return { name: found, exists: true };
+  const text = readText(path.join(cwd, 'package.json'));
+  if (text === null || fs.existsSync(path.join(cwd, 'tsconfig.json')))
+    return { name: 'decoy.config.ts', exists: false };
+  let pkg: { type?: string; dependencies?: object; devDependencies?: object } = {};
+  try {
+    pkg = JSON.parse(text) as typeof pkg;
+  } catch {
+    /* treat as plain CommonJS */
+  }
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  if (['typescript', 'tsx', 'ts-node'].some((d) => d in deps))
+    return { name: 'decoy.config.ts', exists: false };
+  return { name: `decoy.config.${pkg.type === 'module' ? 'mjs' : 'cjs'}`, exists: false };
+}
+
+/** Adapts a rendered decoy.config.ts to the file it is written to and the proxies in front of the app. */
+function adaptConfig(source: string, name: string, esm: boolean, proxies: number): string {
+  let out = source.replaceAll('decoy.config.ts', name);
+  if (proxies > 0)
+    out = out.replace(
+      /^( *)\/\/ trustProxy: 1,.*$/m,
+      `$1trustProxy: ${proxies}, // proxies in front`,
+    );
+  if (esm) return out;
+  return out
+    .replace(
+      "import { Falsedoor } from 'falsedoor';",
+      "const { Falsedoor } = require('falsedoor');",
+    )
+    .replace('export default t;', 'module.exports = t;');
+}
+
 function resolvePreset(name: string | undefined): PresetName | undefined {
   if (name === undefined) return undefined;
   if (!isPresetName(name))
@@ -185,22 +265,33 @@ export async function runInit(opts: InitOptions): Promise<number> {
   const env = opts.env ?? process.env;
   const preset = resolvePreset(opts.preset);
 
-  const cfgPath = path.join(opts.cwd, 'decoy.config.ts');
-  if (fs.existsSync(cfgPath) && !opts.force) {
-    log(`  decoy.config.ts already exists, leaving it alone (use --force to overwrite)`);
+  const interactive = opts.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  let proxies = proxyCount(opts.trustProxy);
+  const { name: cfgName, exists } = configFileName(opts.cwd);
+  const pkgType = /"type"\s*:\s*"module"/.test(readText(path.join(opts.cwd, 'package.json')) ?? '');
+  const esm = cfgName.endsWith('.js') ? pkgType : !cfgName.endsWith('.cjs');
+  if (exists && !opts.force) {
+    log(`  ${cfgName} already exists, leaving it alone (use --force to overwrite)`);
   } else {
-    fs.writeFileSync(
-      cfgPath,
-      preset ? PRESETS[preset].render(opts.service) : configTemplate(opts.service),
-    );
+    if (interactive && opts.trustProxy === undefined) {
+      log('  How many reverse proxies are in front of the app (nginx, a load balancer, a CDN)?');
+      log('  Without this, all visitors share the proxy address and none of them can be blocked.');
+      proxies = proxyCount(await (opts.promptProxies ?? (() => promptLine('  Proxies [0]: ')))());
+    }
+    const source = preset ? PRESETS[preset].render(opts.service) : configTemplate(opts.service);
+    fs.writeFileSync(path.join(opts.cwd, cfgName), adaptConfig(source, cfgName, esm, proxies));
+    if (proxies === 0)
+      log(`  ! behind a reverse proxy, load balancer or CDN? Set trustProxy in ${cfgName}`);
     log(
-      `  ✔ created decoy.config.ts${preset ? ` (preset: ${preset}, ${PRESETS[preset].summary})` : ''}`,
+      `  ✔ created ${cfgName}${preset ? ` (preset: ${preset}, ${PRESETS[preset].summary})` : ''}`,
     );
   }
 
   // .gitignore first, so the key never sits in an unignored file even for a moment.
   const added = appendIgnore(path.join(opts.cwd, '.gitignore'), GITIGNORE_ENTRIES);
   if (added.length > 0) log(`  ✔ .gitignore: added ${added.join(', ')}`);
+  const kept = appendIgnore(path.join(opts.cwd, '.dockerignore'), DOCKERIGNORE_ENTRIES);
+  if (kept.length > 0) log(`  ✔ .dockerignore: added ${kept.join(', ')}`);
 
   const envPath = path.join(opts.cwd, ENV_FILE);
   let envText = fs.existsSync(envPath) ? fs.readFileSync(envPath, 'utf8') : '';
@@ -225,7 +316,6 @@ export async function runInit(opts: InitOptions): Promise<number> {
 
   let key = opts.key ?? env.FALSEDOOR_INGEST_KEY;
   const haveKey = !isPlaceholderKey(current.get('FALSEDOOR_INGEST_KEY'));
-  const interactive = opts.interactive ?? Boolean(process.stdin.isTTY && process.stdout.isTTY);
   if (!key && !haveKey && interactive) {
     log('');
     log('  Paste your ingest key (dashboard → Settings → Ingest keys). Input is hidden;');
@@ -249,6 +339,9 @@ export async function runInit(opts: InitOptions): Promise<number> {
     }
   }
   log(`  ✔ ${ENV_FILE}: FALSEDOOR_ENDPOINT=${endpoint}`);
+  if (endpoint === DEFAULT_ENDPOINT)
+    log(`  ! ${endpoint} is a placeholder: pass --endpoint with your platform's API URL`);
+  else if (isLocalhostUrl(endpoint)) log(`  ! ${LOCALHOST_HINT}`);
   if (key) log(`  ✔ ${ENV_FILE}: ingest key saved (not shown; the file is git-ignored)`);
   else if (haveKey) log(`  ✔ ${ENV_FILE}: keeping the ingest key already there`);
   else
@@ -263,8 +356,12 @@ export async function runInit(opts: InitOptions): Promise<number> {
   }
 
   log('');
-  log('Next: wire `app.use(decoys.express())` first in your server, then');
-  log('  npx falsedoor build     compile decoy.config.ts into falsedoor.compose.yml');
+  log(
+    esm
+      ? `Next: import decoys from './${cfgName.replace(/\.ts$/, '')}' and call app.use(decoys.express()) first, then`
+      : `Next: app.use(require('./${cfgName}').express()) first in your server, then`,
+  );
+  log('  npx falsedoor build     compile the config into falsedoor.compose.yml');
   log('  npx falsedoor doctor    check Docker, ports, the key and the endpoint before you start');
   return 0;
 }

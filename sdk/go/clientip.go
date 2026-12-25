@@ -83,6 +83,36 @@ func validIP(s string) bool {
 	return ok
 }
 
+var localNet = buildIPSet([]string{"loopback", "uniquelocal", "linklocal"}, true)
+
+// Any of these means a proxy (or a client pretending to be behind one) handled the request.
+var proxyHeaders = []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded", "Cf-Connecting-Ip"}
+
+// undeclaredProxy reports that trustProxy is off yet the request came through a proxy on this host
+// or private network: the "client" address is the proxy's, shared by every visitor. A public peer
+// can write the header itself, so that case only warns.
+func (m *Middleware) undeclaredProxy(r *http.Request) bool {
+	if m.cfg.hops > 0 || m.cfg.trusted != nil {
+		return false
+	}
+	found := false
+	for _, h := range proxyHeaders {
+		if _, ok := r.Header[h]; ok {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return false
+	}
+	if localNet.contains(addrOf(stripMapped(socketAddr(r))).addr) {
+		m.warnOnce("proxy", "requests arrive through a reverse proxy but trustProxy is not set, so every visitor has the proxy's address and none can be blocked. Set trustProxy: 1 (one proxy) or list the proxies.")
+		return true
+	}
+	m.warnOnce("proxy", "a request carried X-Forwarded-For but trustProxy is not set. If a proxy, load balancer or CDN is in front of this app, set trustProxy, or blocking one visitor can block them all.")
+	return false
+}
+
 // clientIP derives the client address per SPEC.md section 2.4. X-Forwarded-For entries left of
 // the trusted hops are never read: the client wrote them.
 func (m *Middleware) clientIP(r *http.Request) clientAddr {

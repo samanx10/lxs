@@ -59,22 +59,29 @@ export class DecoyMatcher {
   }
 }
 
-/** Longest-pattern-wins. A pattern ending in /* matches the subtree and the bare path; a bare pattern matches itself and sub-routes. */
+const foldCase = (s: string): string => s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+
+/**
+ * Longest-pattern-wins. A pattern ending in /* matches the subtree and the bare path; a bare pattern matches
+ * itself and sub-routes. ASCII case is ignored, as in Express routing: `/API/Payments` reaches the real
+ * route, so it has to carry the asset's name. (Decoy paths stay case-sensitive.)
+ */
 export class AssetMatcher {
   private readonly assets: Array<{ base: string; spec: AssetSpec }>;
 
   constructor(assets: readonly AssetSpec[]) {
     this.assets = assets
       .map((spec) => ({
-        base: spec.pattern.endsWith('/*') ? spec.pattern.slice(0, -2) : spec.pattern,
+        base: foldCase(spec.pattern.endsWith('/*') ? spec.pattern.slice(0, -2) : spec.pattern),
         spec,
       }))
       .sort((a, b) => b.base.length - a.base.length);
   }
 
   match(path: string): AssetSpec | undefined {
+    const p = foldCase(path);
     for (const a of this.assets) {
-      if (path === a.base || path.startsWith(a.base + '/')) return a.spec;
+      if (p === a.base || p.startsWith(a.base + '/')) return a.spec;
     }
     return undefined;
   }

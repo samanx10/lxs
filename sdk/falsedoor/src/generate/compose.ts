@@ -66,6 +66,7 @@ export function renderCompose(cfg: ResolvedConfig): string {
     '    user: "10001:10001"',
     '    env_file: [.env.falsedoor]            # the only place the key exists',
     '    networks: [ds_uplink]',
+    '    extra_hosts: ["host.docker.internal:host-gateway"]   # a platform on this machine (Linux)',
     '    mem_limit: 256m',
     '    cpus: 0.5',
     '    pids_limit: 128',
@@ -175,7 +176,7 @@ export function renderCompose(cfg: ResolvedConfig): string {
       `      POSTGRES_HOST_AUTH_METHOD: "${s.requirePassword ? 'scram-sha-256' : 'trust'}"`,
       `      POSTGRES_DB: "${s.seed === 'shop' ? 'shop_prod' : 'finance'}"`,
       '      PGDATA: /var/lib/postgresql/data',
-      '    command: ["postgres", "-c", "log_destination=jsonlog", "-c", "logging_collector=on", "-c", "log_directory=/var/log/falsedoor", "-c", "log_filename=postgres.log", "-c", "log_rotation_size=10MB", "-c", "log_connections=on", "-c", "log_disconnections=on", "-c", "log_min_messages=log", "-c", "max_connections=16", "-c", "shared_buffers=32MB", "-c", "work_mem=2MB", "-c", "temp_file_limit=16MB", "-c", "statement_timeout=10s"]',
+      '    command: ["postgres", "-c", "log_destination=jsonlog", "-c", "logging_collector=on", "-c", "log_directory=/var/log/falsedoor", "-c", "log_filename=postgres-%Y%m%d-%H%M%S.log", "-c", "log_file_mode=0644", "-c", "log_rotation_size=10MB", "-c", "log_statement=all", "-c", "log_connections=on", "-c", "log_disconnections=on", "-c", "log_min_messages=log", "-c", "max_connections=16", "-c", "shared_buffers=32MB", "-c", "work_mem=2MB", "-c", "temp_file_limit=16MB", "-c", "statement_timeout=10s"]',
       '    tmpfs: ["/tmp:size=16m,noexec,nosuid", "/var/run/postgresql:size=1m,uid=70,gid=70,mode=0700", "/var/lib/postgresql/data:size=128m,uid=70,gid=70,mode=0700"]',
       '    volumes:',
       `      - ds_${sanitize(s.id)}_logs:/var/log/falsedoor`,
@@ -198,7 +199,9 @@ export function renderCompose(cfg: ResolvedConfig): string {
       '      com.docker.network.bridge.enable_ip_masquerade: "false"',
       '      com.docker.network.bridge.enable_icc: "false"',
       '    ipam:',
-      '      config: [{ subnet: 172.31.250.0/24 }]',
+      '      config:',
+      '        # Overlaps one of your networks? Set FALSEDOOR_TRAP_SUBNET to a free private /24.',
+      '        - subnet: ${FALSEDOOR_TRAP_SUBNET:-172.31.250.0/24}',
     );
   }
   push('  ds_uplink:', '    driver: bridge', '', 'volumes:');

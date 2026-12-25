@@ -60,6 +60,20 @@
               }
             }
           }
+        },
+        "assets": {
+          "description": "Optional. Declared assets; access by a watchlisted client is reported with the asset's name.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["pattern", "name", "critical"],
+            "additionalProperties": false,
+            "properties": {
+              "pattern": { "type": "string", "pattern": "^/" },
+              "name": { "type": "string" },
+              "critical": { "type": "boolean" }
+            }
+          }
         }
       }
     },
@@ -70,7 +84,12 @@
       "additionalProperties": false,
       "properties": {
         "blocklist": { "type": "array", "items": { "type": "string" } },
-        "allowlist": { "type": "array", "items": { "type": "string" } }
+        "allowlist": { "type": "array", "items": { "type": "string" } },
+        "watchlist": {
+          "description": "Optional. Addresses or CIDRs whose requests are reported.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
       }
     },
     "request": {
@@ -142,6 +161,17 @@
           }
         },
         "status": { "description": "blocked only: the response status.", "type": "integer" },
+        "signal": {
+          "description": "The first signal posted to the agent; null when none may be posted.",
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {
+            "kind": { "enum": ["asset.access", "asset.blocked", "honeytoken.use"] },
+            "asset": { "type": ["string", "null"], "description": "Asset name; null: no asset." },
+            "critical": { "type": "boolean" }
+          }
+        },
         "frameworkMayReject": {
           "description": "The target is malformed enough that an HTTP server or framework may answer 400 before the middleware runs. A runner accepts that (no app hit, no decoy hit); if the middleware does run, the stated outcome applies.",
           "type": "boolean"

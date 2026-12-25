@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { AssetMatcher, type DecoyMatch, DecoyMatcher, pathOnly } from '../matcher.js';
 import {
   buildIpPredicate,
@@ -32,6 +33,13 @@ export interface Signal {
 export interface Core {
   /** Hot path. 'handled' means the response is owned by the core; 'pass' means call next(). */
   process(req: IncomingMessage, res: ServerResponse): 'pass' | 'handled';
+  /**
+   * True when this client is on the blocklist (enforce mode). For connections that never pass through
+   * the middleware, such as WebSocket upgrades. Reports the refusal like `process` does.
+   */
+  isBlocked(req: IncomingMessage): boolean;
+  /** Answers a blocked client's upgrade with 403 and closes the socket; false means carry on. */
+  refuseUpgrade(req: IncomingMessage, socket: Duplex): boolean;
   close(): void;
   stats(): { queued: number; dropped: number; errors: number; active: boolean };
 }
@@ -76,9 +84,18 @@ export function decoySessionCookie(raw: string | string[] | undefined): string |
 }
 const MAX_PROXY_BODY = 64 * 1024;
 const QUEUE_MAX = 1000;
+const BATCH_MAX = 200;
+/** ds-agent refuses larger bodies. */
+const BATCH_BYTES = 200 * 1024;
+const PATH_MAX = 2048;
+const POLICY_MAX_BYTES = 4 * 1024 * 1024;
+/** Any of these means a proxy (or a client pretending to be behind one) handled the request. */
+const PROXY_HEADERS = ['x-forwarded-for', 'x-real-ip', 'forwarded', 'cf-connecting-ip'];
 
 const NOOP: Core = {
   process: () => 'pass',
+  isBlocked: () => false,
+  refuseUpgrade: () => false,
   close: () => undefined,
   stats: () => ({ queued: 0, dropped: 0, errors: 0, active: false }),
 };
@@ -105,6 +122,9 @@ interface PolicyState {
   blocklist: Set<string>;
   blockCidrs: CidrMatcher[];
   watchlist: Set<string>;
+  /** Watched IPv6 /64s, by their upper 64 bits (what ds-agent sends for an IPv6 source). */
+  watch64: Set<bigint>;
+  watchCidrs: CidrMatcher[];
   honeytokens: Map<string, string>;
   allow: ((ip: string) => boolean) | null;
 }
@@ -113,6 +133,8 @@ const emptyPolicy = (): PolicyState => ({
   blocklist: new Set(),
   blockCidrs: [],
   watchlist: new Set(),
+  watch64: new Set(),
+  watchCidrs: [],
   honeytokens: new Map(),
   allow: null,
 });
@@ -182,6 +204,10 @@ function deriveClientIp(
     return hops[0] ?? sock;
   };
 }
+
+const isLocalNet = buildIpPredicate(['loopback', 'uniquelocal', 'linklocal']) as (
+  ip: string,
+) => boolean;
 
 function sha256(s: string): string {
   return createHash('sha256').update(s).digest('hex');
@@ -253,7 +279,20 @@ export function createCore(
       queue.shift();
       dropped++;
     }
+    if (s.path.length > PATH_MAX) s.path = s.path.slice(0, PATH_MAX);
     queue.push(s);
+  };
+
+  /** Up to BATCH_MAX signals and BATCH_BYTES, always at least one. */
+  const nextBatch = (): Signal[] => {
+    let bytes = 0;
+    let n = 0;
+    while (n < queue.length && n < BATCH_MAX) {
+      bytes += Buffer.byteLength(JSON.stringify(queue[n])) + 1;
+      if (n > 0 && bytes > BATCH_BYTES) break;
+      n++;
+    }
+    return queue.splice(0, n);
   };
 
   const rate = new Map<string, number>();
@@ -273,7 +312,7 @@ export function createCore(
   const flush = (): void => {
     if (flushing || !active || (queue.length === 0 && dropped === 0)) return;
     flushing = true;
-    const batch = queue.splice(0, 200);
+    const batch = nextBatch();
     const dropCount = dropped;
     dropped = 0;
     const body = JSON.stringify({ signals: batch, dropped: dropCount });
@@ -289,7 +328,13 @@ export function createCore(
         resp.resume();
         resp.on('end', () => {
           flushing = false;
-          if ((resp.statusCode ?? 500) >= 500) requeue(batch, dropCount);
+          const status = resp.statusCode ?? 500;
+          if (status >= 500) requeue(batch, dropCount);
+          else if (status >= 400) {
+            // The agent will never take this batch: count it, so the loss shows up on the platform.
+            dropped += batch.length + dropCount;
+            warnOnce('refused', `ds-agent refused ${batch.length} signals (HTTP ${status}).`);
+          } else if (queue.length > 0) flush(); // drain a backlog without waiting for the next tick
         });
       },
     );
@@ -339,8 +384,17 @@ export function createCore(
         let size = 0;
         resp.on('data', (c: Buffer) => {
           size += c.length;
-          if (size > 4 * 1024 * 1024) resp.destroy();
-          else chunks.push(c);
+          if (size > POLICY_MAX_BYTES) {
+            errors++;
+            warnOnce(
+              'policysize',
+              'the policy from ds-agent is over 4 MB and was ignored: new blocks are NOT being applied.',
+            );
+            resp.destroy();
+          } else chunks.push(c);
+        });
+        resp.on('close', () => {
+          polling = false; // also after destroy(), which never emits 'end'
         });
         resp.on('end', () => {
           polling = false;
@@ -381,6 +435,13 @@ export function createCore(
       }
     }
     for (const entry of list(o.watchlist)) {
+      if (entry.includes('/')) {
+        const net = isMatchAll(entry) ? null : parseCidr(entry);
+        const base = entry.endsWith('/64') ? parseIp(entry.slice(0, -3)) : null;
+        if (net && base?.v === 6) next.watch64.add(base.n >> 64n);
+        else if (net) next.watchCidrs.push(net);
+        continue;
+      }
       const ip = canonicalIp(entry);
       if (ip) next.watchlist.add(ip);
     }
@@ -459,6 +520,7 @@ export function createCore(
           if (v === undefined || HOP_BY_HOP.has(k) || k === 'transfer-encoding') continue;
           out[k] = v;
         }
+        res.removeHeader('x-powered-by'); // set by Express before us; the decoy poses as another server
         res.writeHead(pres.statusCode ?? 502, out);
         pres.pipe(res);
         pres.on('end', () => {
@@ -488,8 +550,80 @@ export function createCore(
     req.pipe(preq);
   };
 
+  /** On the blocklist, allowlists considered. Reports the refusal (rate limited). */
+  const refused = (req: IncomingMessage, ip: string, path: string): boolean => {
+    if (!enforce) return false;
+    if (!policy.blocklist.has(ip) && !(policy.blockCidrs.length > 0 && isBlockedByCidr(ip)))
+      return false;
+    if (isUndeclaredProxy(req)) {
+      warnOnce(
+        'proxyblock',
+        `NOT blocking ${ip}: it is a reverse proxy, and blocking it would block every visitor. ` +
+          'Set trustProxy (trustProxy: 1 for one proxy) so the real client is blocked instead.',
+      );
+      return false;
+    }
+    const now = Date.now();
+    if (rateAllow(ip, `blocked ${path}`, now)) {
+      const method = req.method ?? 'GET';
+      push({ kind: 'asset.blocked', ip, method, path, ts: new Date(now).toISOString() });
+    }
+    return true;
+  };
+
+  /**
+   * trustProxy is off, yet the request came through a proxy on this host or private network: the
+   * "client" address is the proxy's, shared by every visitor. A public peer can write the header
+   * itself, so that case only warns and is still blocked.
+   */
+  const isUndeclaredProxy = (req: IncomingMessage): boolean => {
+    if (options.trustProxy !== false) return false;
+    if (!PROXY_HEADERS.some((h) => req.headers[h] !== undefined)) return false;
+    const local = isLocalNet(req.socket?.remoteAddress ?? '');
+    warnOnce(
+      'proxy',
+      local
+        ? 'requests arrive through a reverse proxy but trustProxy is not set, so every visitor has ' +
+            "the proxy's address and none can be blocked. Set trustProxy: 1 (one proxy) or list the proxies."
+        : 'a request carried X-Forwarded-For but trustProxy is not set. If a proxy, load balancer or ' +
+            'CDN is in front of this app, set trustProxy, or blocking one visitor can block them all.',
+    );
+    return local;
+  };
+
+  const isWatched = (ip: string): boolean => {
+    if (policy.watchlist.has(ip)) return true;
+    if (policy.watch64.size === 0 && policy.watchCidrs.length === 0) return false;
+    const p = parseIp(ip);
+    if (p === null) return false;
+    return (p.v === 6 && policy.watch64.has(p.n >> 64n)) || policy.watchCidrs.some((m) => m(p));
+  };
+
+  const isBlocked = (req: IncomingMessage): boolean => {
+    try {
+      if (!active) return false;
+      const ip = clientIp(req);
+      if (staticAllow?.(ip) || policy.allow?.(ip)) return false;
+      return refused(req, ip, pathOnly(originForm(req.url)));
+    } catch (err) {
+      errors++;
+      warnOnce('hotpath', `request handling error (failing open): ${(err as Error).message}`);
+      return false;
+    }
+  };
+
   /* ---- hot path ---- */
   return {
+    isBlocked,
+    refuseUpgrade(req, socket) {
+      if (!isBlocked(req)) return false;
+      socket.on('error', () => undefined);
+      socket.end(
+        'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\n' +
+          'Content-Length: 9\r\nConnection: close\r\n\r\nForbidden',
+      );
+      return true;
+    },
     process(req, res) {
       // Every 'pass' goes through here: the app never sees a client-supplied x-ds-* header, so it
       // cannot be fooled into trusting a forged x-ds-client-ip (or anything else in our namespace).
@@ -507,14 +641,8 @@ export function createCore(
         const path = pathOnly(url);
         const method = req.method ?? 'GET';
 
-        if (
-          enforce &&
-          (policy.blocklist.has(ip) || (policy.blockCidrs.length > 0 && isBlockedByCidr(ip)))
-        ) {
-          const now = Date.now();
-          if (rateAllow(ip, `blocked ${path}`, now)) {
-            push({ kind: 'asset.blocked', ip, method, path, ts: new Date(now).toISOString() });
-          }
+        if (options.trustProxy === false) isUndeclaredProxy(req); // warns before the first block
+        if (refused(req, ip, path)) {
           res.statusCode = 403;
           res.setHeader('content-type', 'text/plain; charset=utf-8');
           res.end('Forbidden'); // generic body, no product name
@@ -549,7 +677,7 @@ export function createCore(
           }
         }
 
-        if (policy.watchlist.size > 0 && policy.watchlist.has(ip)) {
+        if (isWatched(ip)) {
           const now = Date.now();
           if (rateAllow(ip, path, now)) {
             const asset = assetMatcher.match(path);

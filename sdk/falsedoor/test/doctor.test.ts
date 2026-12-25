@@ -405,7 +405,7 @@ describe('runDoctor', () => {
     const code = await runDoctor({ cwd: CWD, deps: deps(), log: (m) => lines.push(m) });
     assert.equal(code, 0);
     const checks = lines.filter((l) => /^[✓✗!] /.test(l));
-    assert.equal(checks.length, 10);
+    assert.equal(checks.length, 12);
     assert.ok(
       checks.every((l) => l.startsWith('✓')),
       lines.join('\n'),
@@ -441,7 +441,7 @@ describe('runDoctor', () => {
     assert.equal(code, 1);
     const report = JSON.parse(out.join('\n')) as { ok: boolean; checks: CheckResult[] };
     assert.equal(report.ok, false);
-    assert.equal(report.checks.length, 10);
+    assert.equal(report.checks.length, 12);
     assert.equal(report.checks.find((c) => c.id === 'ports')!.status, 'fail');
   });
 

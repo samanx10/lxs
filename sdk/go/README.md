@@ -8,7 +8,7 @@ Go middleware for Falsedoor. It sits in front of your app and does four things:
 3. **Derives the client IP safely** from the TCP peer and, only when you say so, `X-Forwarded-For`.
 4. **Enforces the blocklist** from the local agent (`ds-agent`), failing open if the agent is down.
 
-It implements [`conformance/SPEC.md`](../../conformance/SPEC.md) and passes all 80 vectors on
+It implements [`conformance/SPEC.md`](../../conformance/SPEC.md) and passes all 90 vectors on
 `net/http`, chi, gin and echo (`conformance/runners/go`). The core package uses only the standard
 library.
 
@@ -126,6 +126,10 @@ this wrong and an attacker can pick their own address.
 | App faces the internet directly | `trustProxy: false` (default). `X-Forwarded-For` is ignored. |
 | N reverse proxies / load balancers in front | `trustProxy: N` (1 to 10). The rightmost N entries are read; anything further left was written by the client. |
 | Known proxy addresses | `trustProxy: [10.0.0.0/8]` or the names `loopback`, `uniquelocal`, `linklocal`. Walks right to left and stops at the first untrusted address. |
+
+If `trustProxy` is off but a request arrives from a private address with `X-Forwarded-For`, a proxy nobody
+declared is in front: the middleware logs a warning and never blocks that address, since every visitor
+shares it. Set `trustProxy` to make blocking work.
 
 `trustProxy: true` is rejected (`E_TRUST_PROXY`): it trusts the leftmost entry, which the client
 controls. A `/0` allowlist entry is rejected too (`E_OPTIONS`): it would switch blocking off.

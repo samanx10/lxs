@@ -557,6 +557,95 @@
       "expect": {
         "outcome": "pass_through"
       }
+    },
+    {
+      "name": "block-undeclared-proxy-private",
+      "description": "With trustProxy false, a private peer that sends X-Forwarded-For is a proxy shared by every visitor: its address is never blocked.",
+      "config": {
+        "mode": "enforce",
+        "trustProxy": false,
+        "allowlist": [],
+        "decoys": [
+          {
+            "id": "web-bait-env",
+            "path": "/.env",
+            "prefix": false
+          }
+        ]
+      },
+      "policy": {
+        "blocklist": ["10.0.0.2"],
+        "allowlist": []
+      },
+      "request": {
+        "method": "GET",
+        "target": "/",
+        "headers": [["x-forwarded-for", "198.51.100.1"]],
+        "remoteAddress": "10.0.0.2"
+      },
+      "expect": {
+        "outcome": "pass_through"
+      }
+    },
+    {
+      "name": "block-undeclared-proxy-public",
+      "description": "A public peer cannot escape its block by sending X-Forwarded-For.",
+      "config": {
+        "mode": "enforce",
+        "trustProxy": false,
+        "allowlist": [],
+        "decoys": [
+          {
+            "id": "web-bait-env",
+            "path": "/.env",
+            "prefix": false
+          }
+        ]
+      },
+      "policy": {
+        "blocklist": ["203.0.113.7"],
+        "allowlist": []
+      },
+      "request": {
+        "method": "GET",
+        "target": "/",
+        "headers": [["x-forwarded-for", "198.51.100.1"]],
+        "remoteAddress": "203.0.113.7"
+      },
+      "expect": {
+        "outcome": "blocked",
+        "status": 403
+      }
+    },
+    {
+      "name": "block-private-direct",
+      "description": "A private client without proxy headers is blocked as usual.",
+      "config": {
+        "mode": "enforce",
+        "trustProxy": false,
+        "allowlist": [],
+        "decoys": [
+          {
+            "id": "web-bait-env",
+            "path": "/.env",
+            "prefix": false
+          }
+        ]
+      },
+      "policy": {
+        "blocklist": ["10.0.0.2"],
+        "allowlist": []
+      },
+      "request": {
+        "method": "GET",
+        "target": "/",
+        "headers": [],
+        "remoteAddress": "10.0.0.2"
+      },
+      "expect": {
+        "outcome": "blocked",
+        "status": 403
+      }
     }
   ]
 }

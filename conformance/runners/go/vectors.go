@@ -26,6 +26,18 @@ type DecoyConfig struct {
 	Prefix bool   `json:"prefix"`
 }
 
+type AssetConfig struct {
+	Pattern  string `json:"pattern"`
+	Name     string `json:"name"`
+	Critical bool   `json:"critical"`
+}
+
+type SignalExpect struct {
+	Kind     string  `json:"kind"`
+	Asset    *string `json:"asset"`
+	Critical bool    `json:"critical"`
+}
+
 type Vector struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -34,10 +46,12 @@ type Vector struct {
 		TrustProxy any           `json:"trustProxy"`
 		Allowlist  []string      `json:"allowlist"`
 		Decoys     []DecoyConfig `json:"decoys"`
+		Assets     []AssetConfig `json:"assets"`
 	} `json:"config"`
 	Policy struct {
 		Blocklist []string `json:"blocklist"`
 		Allowlist []string `json:"allowlist"`
+		Watchlist []string `json:"watchlist"`
 	} `json:"policy"`
 	Request struct {
 		Method        string      `json:"method"`
@@ -59,8 +73,10 @@ type Vector struct {
 			Target   *string          `json:"target"`
 			Headers  HeaderAssertions `json:"headers"`
 		} `json:"decoy"`
-		Status             int  `json:"status"`
-		FrameworkMayReject bool `json:"frameworkMayReject"`
+		// Signal is absent (not checked), null (no signal) or a SignalExpect.
+		Signal             json.RawMessage `json:"signal"`
+		Status             int             `json:"status"`
+		FrameworkMayReject bool            `json:"frameworkMayReject"`
 	} `json:"expect"`
 }
 
@@ -210,7 +226,7 @@ func (v *validator) vector(path string, x any) {
 	v.str(path+".name", o["name"], nameRe)
 	v.str(path+".description", o["description"], nil)
 
-	if c := v.object(path+".config", o["config"], []string{"mode", "trustProxy", "allowlist", "decoys"}); c != nil {
+	if c := v.object(path+".config", o["config"], []string{"mode", "trustProxy", "allowlist", "decoys"}, "assets"); c != nil {
 		if m, _ := c["mode"].(string); m != "enforce" && m != "monitor" {
 			v.fail(path+".config.mode", "must be enforce or monitor")
 		}
@@ -227,6 +243,19 @@ func (v *validator) vector(path string, x any) {
 			}
 		}
 		v.strArray(path+".config.allowlist", c["allowlist"])
+		if as, ok := c["assets"]; ok {
+			list, _ := as.([]any)
+			if list == nil {
+				v.fail(path+".config.assets", "must be an array")
+			}
+			for i, a := range list {
+				p := fmt.Sprintf("%s.config.assets[%d]", path, i)
+				if o := v.object(p, a, []string{"pattern", "name", "critical"}); o != nil {
+					v.str(p+".pattern", o["pattern"], regexp.MustCompile(`^/`))
+					v.str(p+".name", o["name"], nil)
+				}
+			}
+		}
 		if ds, ok := c["decoys"].([]any); !ok {
 			v.fail(path+".config.decoys", "must be an array")
 		} else {
@@ -242,9 +271,12 @@ func (v *validator) vector(path string, x any) {
 			}
 		}
 	}
-	if p := v.object(path+".policy", o["policy"], []string{"blocklist", "allowlist"}); p != nil {
+	if p := v.object(path+".policy", o["policy"], []string{"blocklist", "allowlist"}, "watchlist"); p != nil {
 		v.strArray(path+".policy.blocklist", p["blocklist"])
 		v.strArray(path+".policy.allowlist", p["allowlist"])
+		if w, ok := p["watchlist"]; ok {
+			v.strArray(path+".policy.watchlist", w)
+		}
 	}
 	if r := v.object(path+".request", o["request"], []string{"method", "target", "headers", "remoteAddress"}, "body", "bodyBytes"); r != nil {
 		v.str(path+".request.method", r["method"], methodRe)
@@ -283,7 +315,7 @@ func (v *validator) vector(path string, x any) {
 			v.fail(path+".request", "body and bodyBytes are mutually exclusive")
 		}
 	}
-	if e := v.object(path+".expect", o["expect"], []string{"outcome"}, "app", "decoy", "status", "frameworkMayReject"); e != nil {
+	if e := v.object(path+".expect", o["expect"], []string{"outcome"}, "app", "decoy", "status", "signal", "frameworkMayReject"); e != nil {
 		outcome, _ := e["outcome"].(string)
 		switch outcome {
 		case "pass_through", "decoy", "blocked":
@@ -319,6 +351,11 @@ func (v *validator) vector(path string, x any) {
 			}
 		} else if outcome == "blocked" {
 			v.fail(path+".expect", "outcome blocked requires status")
+		}
+		if s := e["signal"]; s != nil {
+			if so := v.object(path+".expect.signal", s, []string{"kind"}, "asset", "critical"); so != nil {
+				v.str(path+".expect.signal.kind", so["kind"], regexp.MustCompile(`^(asset\.access|asset\.blocked|honeytoken\.use)$`))
+			}
 		}
 		if f, ok := e["frameworkMayReject"]; ok {
 			if _, ok := f.(bool); !ok {

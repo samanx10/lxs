@@ -32,7 +32,9 @@ const HELP = `falsedoor ${SDK_VERSION} — honeypots as code
 
 Usage:
   falsedoor init [--service <name>] [--preset shop|saas-api|wordpress] [--endpoint <url>] [--key <key>]
-           [--no-input] [--force]              Scaffold decoy.config.ts, .env.falsedoor (endpoint + key), .gitignore
+           [--trust-proxy <n>] [--no-input] [--force]
+                                                       Scaffold the decoy config, .env.falsedoor (endpoint + key),
+                                                       .gitignore and .dockerignore. --trust-proxy: proxies in front of the app
                                                        Prompts for the key (hidden) on a TTY; --key or env
                                                        FALSEDOOR_INGEST_KEY for CI. The key only goes to .env.falsedoor
   falsedoor doctor [--json]                          Check Docker, compose, ports, config, .env.falsedoor, endpoint, key,
@@ -45,11 +47,50 @@ Usage:
   falsedoor --version
 `;
 
+const FLAGS: Record<string, readonly string[]> = {
+  init: ['service', 'preset', 'endpoint', 'key', 'trust-proxy', 'no-input', 'force'],
+  doctor: ['json'],
+  build: ['config', 'out', 'check', 'reseed'],
+  selftest: ['report'],
+  version: [],
+  help: [],
+};
+const VALUE_FLAGS = new Set([
+  'service',
+  'config',
+  'out',
+  'preset',
+  'endpoint',
+  'key',
+  'trust-proxy',
+]);
+
+/** A mistyped flag must fail: `build --chekc` in CI would otherwise build and always pass. */
+function usageError(p: Parsed): string | null {
+  const known = FLAGS[p.command ?? 'version'];
+  if (!known) return null; // unknown command: reported by main
+  for (const [name, value] of p.flags) {
+    if (p.command === undefined && (name === 'version' || name === 'v')) continue;
+    if (!known.includes(name))
+      return `unknown option '--${name}' for '${p.command ?? 'falsedoor'}'`;
+    if (VALUE_FLAGS.has(name) && (value === true || value === '')) return `--${name} needs a value`;
+    if (!VALUE_FLAGS.has(name) && value !== true) return `--${name} takes no value`;
+  }
+  return p.positionals.length > 0 ? `unexpected argument '${p.positionals[0]}'` : null;
+}
+
 export async function main(argv: string[]): Promise<number> {
-  const { command, flags } = parseArgs(
-    argv,
-    new Set(['service', 'config', 'out', 'preset', 'endpoint', 'key']),
-  );
+  const parsed = parseArgs(argv, VALUE_FLAGS);
+  const { command, flags } = parsed;
+  if (flags.has('help') || argv.includes('-h')) {
+    console.log(HELP); // before anything runs: `init --help` must not create files
+    return 0;
+  }
+  const wrong = usageError(parsed);
+  if (wrong) {
+    console.error(`${wrong}\n\n${HELP}`);
+    return 1;
+  }
   const str = (k: string): string | undefined => {
     const v = flags.get(k);
     return typeof v === 'string' ? v : undefined;
@@ -64,6 +105,7 @@ export async function main(argv: string[]): Promise<number> {
           preset: str('preset'),
           endpoint: str('endpoint'),
           key: str('key'),
+          trustProxy: str('trust-proxy'),
           ...(flags.has('no-input') ? { interactive: false } : {}),
         });
       case 'doctor':
@@ -84,7 +126,7 @@ export async function main(argv: string[]): Promise<number> {
       case undefined:
         if (command === undefined && !flags.has('version') && !flags.has('v')) {
           console.log(HELP);
-          return flags.has('help') ? 0 : 1;
+          return 1;
         }
         console.log(SDK_VERSION);
         return 0;
