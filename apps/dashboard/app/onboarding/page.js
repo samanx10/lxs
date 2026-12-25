@@ -41,7 +41,7 @@ const STEPS = {
     note: "Pack it from the Falsedoor repo first (sdk/falsedoor/README.md); it is not on npm yet. Then add the one-line middleware to your app.",
   },
   decoys: {
-    code: "npx falsedoor init\ndocker compose -f falsedoor/docker-compose.yml up -d",
+    code: "npx falsedoor init\nnpx falsedoor build\ndocker compose -f docker-compose.yml -f falsedoor.compose.yml up -d",
     note: "init writes decoy.config.ts and builds the compose file. Decoys sit on an isolated network.",
     action: { href: "/decoys", label: "Open decoys" },
   },

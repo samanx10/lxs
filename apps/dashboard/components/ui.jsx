@@ -500,7 +500,9 @@ export function ErrorState({ error, onRetry, what = "data" }) {
       {error?.message ?? "Unknown error"}.
       {error?.status === 401 || error?.status === 403
         ? " The API answered, but refused this session."
-        : " Check that the Falsedoor platform is running."}
+        : error?.status === 404
+          ? " It may have been deleted, or it belongs to another project."
+          : " Check that the Falsedoor platform is running."}
     </EmptyState>
   );
 }

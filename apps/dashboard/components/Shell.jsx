@@ -68,7 +68,9 @@ const PUBLIC = new Set([
   "/verify-email",
   "/digest/unsubscribe",
 ]);
-const isPublic = (path) => PUBLIC.has(path) || path?.startsWith("/invite/");
+/** An address that is no page at all gets the plain "not found" page, not a trip to /login. */
+const isAppPage = (path) => [...NAV_ITEMS, ...SECONDARY_PAGES].some((p) => isActive(path, p.href));
+const isPublic = (path) => PUBLIC.has(path) || path?.startsWith("/invite/") || !isAppPage(path);
 const OPEN = new Set(["open", "acknowledged"]);
 
 const focusRing =
@@ -534,6 +536,9 @@ function UserMenu({ user, mock, rail }) {
 
 /* ───────── Topbar ───────── */
 
+/** A UUID says nothing in a breadcrumb and pushes the topbar off a phone screen. */
+const shortId = (id) => (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id) ? id.slice(0, 8) : id);
+
 function Crumbs({ path, ready }) {
   const cur =
     NAV_ITEMS.find((i) => isActive(path, i.href)) ??
@@ -552,7 +557,7 @@ function Crumbs({ path, ready }) {
           </Link>
           <ChevronRight aria-hidden className="mx-1 inline size-3.5 align-[-2px]" />
           <span aria-current="page" className="font-medium text-foreground">
-            {ready && parts[0] === "incidents" ? <IncidentLeaf id={leafId} /> : leafId}
+            {ready && parts[0] === "incidents" ? <IncidentLeaf id={leafId} /> : shortId(leafId)}
           </span>
         </>
       ) : (
@@ -567,7 +572,7 @@ function Crumbs({ path, ready }) {
 function IncidentLeaf({ id }) {
   const st = useStore();
   const inc = st.incidents.get(id);
-  return inc ? `#${inc.number}` : id;
+  return inc ? `#${inc.number}` : shortId(id);
 }
 
 /** Search-looking button that opens the ⌘K palette. Icon-only below 640 px. */
