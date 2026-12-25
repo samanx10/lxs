@@ -130,7 +130,7 @@ Judges may ask about each of these, so the script must match what the product do
 | H10 | P2 | Require IMDSv2 with hop limit 1, because the agent holds a credential on a bridge network | Suspected | P3 |
 | H11 | P3 | Notification delivery is a stub, and `/test` sends nothing | Code | P1 |
 | H12 | P3 | SSE connections aren't capped, and `CORS_ORIGINS=*` would allow any origin with credentials | Code | P1 |
-| H13 | P3 | `ds_trap` uses `172.31.250.0/24`, inside the default AWS VPC range. Check with `ip route` | Suspected | P3 |
+| H13 | P3 | `ds_trap` uses `172.31.250.0/24`, inside the default AWS VPC range. Check with `ip route`; override with `FALSEDOOR_TRAP_SUBNET` | Fixed 2026-12-25 | P3 |
 | H14 | P3 | CI runs the compose check with `continue-on-error`, and never runs e2e | Code | P2 |
 
 **Looked sound in what was reviewed (Code):** scrypt password hashing and timing-safe comparison, parameterised SQL, CSV formula-injection escaping, the gzip size cap, 404s that hide other tenants' projects, and decoy input sanitising and hardening.

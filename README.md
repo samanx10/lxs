@@ -139,7 +139,9 @@ bash infra/victim/build-images.sh   # all five images, tagged ghcr.io/samanx10/f
 ```
 
 Or point compose at your own builds or digests with `FALSEDOOR_AGENT_IMAGE`, `FALSEDOOR_WEB_IMAGE`, `FALSEDOOR_COWRIE_IMAGE`,
-`FALSEDOOR_REDIS_IMAGE` and `FALSEDOOR_POSTGRES_IMAGE`. Then:
+`FALSEDOOR_REDIS_IMAGE` and `FALSEDOOR_POSTGRES_IMAGE`. Network decoys sit on their own bridge, `172.31.250.0/24`; if
+that overlaps one of your networks (Docker says "Pool overlaps"), export `FALSEDOOR_TRAP_SUBNET` with a free private /24.
+Run one Falsedoor stack per host: the firewall rules name the bridge. Then:
 
 ```bash
 cd examples/acme-shop

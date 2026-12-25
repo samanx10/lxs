@@ -2,12 +2,11 @@
 
 ## Reporting a vulnerability
 
-Please report security issues privately to **security@REPLACE-ME.example** (placeholder
-until the project has a monitored address). Do not open a public issue for a vulnerability.
+Please report security issues privately through GitHub: open the repository's **Security** tab
+and choose **Report a vulnerability**. Do not open a public issue for a vulnerability.
 
 Include what you found, how to reproduce it, the affected component (API, worker, dashboard,
-agent, SDK, decoys) and version or commit, and the impact you expect. Encrypt with
-[PGP key placeholder] if the report contains sensitive data.
+agent, SDK, decoys) and version or commit, and the impact you expect.
 
 We aim to acknowledge within 3 business days, give an initial assessment within 10, and
 agree a disclosure date with you once a fix is available. We credit reporters who want it.

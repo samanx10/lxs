@@ -1,9 +1,8 @@
-# Status as of 2026-11-23
+# Status as of 2026-12-25
 
 This is the single status page for Falsedoor. It replaces the old `PROGRESS.md` and the previous
-`STATUS.md`, which contradicted each other and the code. Every claim below was checked against the
-code on 2026-11-23. Where a number comes from an earlier run and was not re-run for this page, it
-says so.
+`STATUS.md`, which contradicted each other and the code. The headline, launch audit, test and lint
+sections were checked on 2026-12-25; the rest was checked on 2026-11-23 and 2026-11-24.
 
 The forward plan lives in `docs/IMPLEMENTATION-PLAN.md`. This page records what is true today.
 
@@ -19,11 +18,51 @@ The forward plan lives in `docs/IMPLEMENTATION-PLAN.md`. This page records what 
 - **Redis and PostgreSQL decoys build.** The old `E_UNSUPPORTED` rejection is gone; the generated
   compose emits `decoy-redis` and `decoy-postgres` services.
 - **Containment is built but not yet proven on Linux.** `selftest` has only run on Docker Desktop
-  (10/13, three real failures, because the host firewall can't apply there). A scheduled selftest
-  workflow for a self-hosted Linux runner now exists. See [Containment](#containment).
-- **Phase 1 streams A–D are merged** (branch `phase-1`): alert delivery, identity and tenancy,
-  sensor hardening, and this release plumbing. All unit tests pass (API 214, agent 33, SDK 32,
-  decoy-web 23, dashboard 120), and alerts and identity were exercised end to end on a local Postgres.
+  (20/33 on 2026-12-25: every failure is an outbound connection the host firewall would drop, and it can't apply there). The selftest workflow
+  now runs on GitHub-hosted Ubuntu and still needs its first run. See [Containment](#containment).
+- **Phases 1 to 3 are merged**, and a launch audit on 2026-12-25 fixed the blockers it found. See
+  [Launch audit](#launch-audit-2026-12-25).
+
+---
+
+## Launch audit (2026-12-25)
+
+API, SDK, agent, decoys, dashboard and deployment were reviewed by reproducing failures, not only by
+reading. What was fixed on the platform side:
+
+| Area | Was | Now |
+|---|---|---|
+| Ingest | One NUL byte from an attacker failed the batch with a 503, resent forever | Text is cleaned; data Postgres refuses is a 422, so the agent drops only that event |
+| Jobs | Alerts and auto-blocks ran one at a time, about one per 2 s for all customers | Batches run side by side, polled every 0.5 s, coalesced per incident |
+| Database | No index on three foreign keys of `events`; honeytoken ids were unique across customers | Migration 0014 |
+| Auto-block | Never blocked a returning attacker after the first block expired | Blocks again when there is new activity; a person's undo stays final |
+| Client address | `X-Forwarded-For` was believed from anyone | Only from `TRUST_PROXY` |
+| Live stream | One user could use up a project's streams; removed members kept receiving | 10 per user; access re-checked every minute |
+| Production | No dashboard image, no production compose, SMTP was a stub | `images/dashboard.Dockerfile`, `infra/platform/docker-compose.prod.yml`, SMTP through nodemailer |
+| Dashboard | No error or not-found pages | Added; every page checked at 1440 and 390 px against a live API |
+
+And on the customer side. The rows marked * were also attacked in running containers (Docker Desktop):
+
+| Area | Was | Now |
+|---|---|---|
+| Agent * | One over-long URL made the agent refuse a whole batch of signals | Each signal is checked on its own; long text is cut |
+| Postgres decoy * | Its log files were readable only by its own user, so the agent never reported one query | `log_file_mode=0644`; the agent warns when it cannot read a log |
+| Redis decoy * | Went silent for good after 20,000 commands; ignored commands typed over a raw connection | Log rotation and rate limits that recover; inline commands are answered and logged |
+| Blocking * | Behind an undeclared private proxy, blocking one attacker blocked every visitor | The proxy is never blocked, with a warning to set `trustProxy` |
+| Decoy network * | A fixed address range; the stack would not start if it overlapped another network | `FALSEDOOR_TRAP_SUBNET` |
+
+A proxy with a **public** address (a CDN) cannot be recognised: without `trustProxy` one block can
+still stop every visitor. The SDK can only warn.
+
+**Still open, and needed before launch**
+
+How to prove each of these, and what counts as proof: [NOT-PROVEN.md](NOT-PROVEN.md).
+
+- The production compose file ran end to end on Docker Desktop (migration, HTTPS, signup, mail over
+  SMTP), but not yet on a real host with public DNS and certificates.
+- `DEFAULT_ENDPOINT` in the SDK is still the placeholder `https://api.falsedoor.example`.
+- The first runs of `selftest.yml`, `release-images.yml` and `deploy.yml`.
+- A real Slack channel, a real mail provider and one narrator run with a real provider key.
 
 ---
 
@@ -43,7 +82,7 @@ The forward plan lives in `docs/IMPLEMENTATION-PLAN.md`. This page records what 
 | **6** | Dashboard: feed, queue, hero | **Done** |
 | **7** | Correlation, honeytokens, profiles | **Done** |
 | 8 | Response, LLM narrator, notifications | Response **done**. LLM narrator **built, not yet run against a real provider**. Notifications: Slack and signed webhook delivery with retries, dedupe and send-time SSRF checks: **built (Phase 1 A), not yet sent to a real Slack** |
-| 9 | Containment hardening + selftest | **Built; proof on Linux outstanding** (needs the owner's Linux host; workflow ready) |
+| 9 | Containment hardening + selftest | **Built; proof on Linux outstanding** (workflow ready, first run needed) |
 | 10 | Harden, polish, docs, deploy, rehearse | Docs and the demo-risk pass done. Image release workflow written (untested). Platform deploy, metrics and backups not started |
 
 ---
@@ -53,7 +92,7 @@ The forward plan lives in `docs/IMPLEMENTATION-PLAN.md`. This page records what 
 | Stream | What changed | Still to verify |
 |---|---|---|
 | **A: Alerts** (G1) | `notify-incident` job; Slack and HMAC-signed webhooks; retries, dedupe and cooldown; SSRF check at send time; `ENCRYPTION_KEY` with key versioning (`db:reencrypt-channels`). See [ALERTS.md](ALERTS.md) | Verified locally 2026-11-23: migrations 0006–0008 on Postgres 16, a `ps-attacker` replay sent exactly one signed Critical (HMAC checked), a dead URL shows `failed` with the error. Still to do: a real Slack channel |
-| **B: Identity and tenancy** (G4, H1) | Email verification, password reset, `Mailer` (console/resend), members and roles (viewer/analyst/owner), per-org caps, signup rate limit, optional Turnstile, org kill switch (`db:org-kill-switch`), cross-tenant test over every route | Verified locally 2026-11-23: signup → `E_EMAIL_UNVERIFIED` on key create → verify (single use) → key create; forgot (same answer for unknown emails) → reset → old session 401; kill switch blocks login with `E_ORG_DISABLED`. Still to do: real Resend/Turnstile, browser pass on the new pages; SMTP is a stub; TOTP 2FA not started |
+| **B: Identity and tenancy** (G4, H1) | Email verification, password reset, `Mailer` (console/resend), members and roles (viewer/analyst/owner), per-org caps, signup rate limit, optional Turnstile, org kill switch (`db:org-kill-switch`), cross-tenant test over every route | Verified locally 2026-11-23: signup → `E_EMAIL_UNVERIFIED` on key create → verify (single use) → key create; forgot (same answer for unknown emails) → reset → old session 401; kill switch blocks login with `E_ORG_DISABLED`. Still to do: real Resend/Turnstile, browser pass on the new pages; TOTP 2FA not started |
 | **C: Sensor hardening** (G6, G7) | `trustProxy: true` rejected (`E_TRUST_PROXY`; hop counts supported), `/0` rejected, LRU eviction, IP + cookie decoy sessions with per-session `acceptAfter`, `telemetry` option for prod firewall/auth tailers | End-to-end correlation of prod telemetry |
 | **D: Truth and release plumbing** (G3, H2, G2 prep) | This page, the image release workflow, the scheduled selftest workflow | Both workflows have never run |
 
@@ -67,48 +106,27 @@ The forward plan lives in `docs/IMPLEMENTATION-PLAN.md`. This page records what 
 
 ## Verified numbers
 
-### Tests (pnpm workspace, 2026-11-23)
+### Tests and lint (2026-12-25)
 
-| Package | Tests |
+| Suite | Result |
 |---|---|
-| `apps/api` | 107 |
-| `apps/agent` | 25 |
-| `sdk/falsedoor` (`falsedoor`) | 22 |
-| `apps/decoy-web` | 14 |
-| `packages/detection` | 28 |
-| `packages/normalizer` | 9 |
-| `packages/schema` | 11 |
-| `apps/simulator` | 6 |
-| **Total** | **222, all passing** |
+| API | 353 pass, plus 9 against a real Postgres (`test:db`) |
+| Dashboard | 167 pass |
+| SDK and CLI | 105 pass |
+| Agent | 50 pass |
+| Decoy web | 35 pass |
+| Detection | 32 pass |
+| Conformance (90 vectors) | Node Express + Fastify 181 pass; Go net/http, chi, gin and echo pass |
+| Typecheck | Clean |
 
-`apps/dashboard` and `attacker-demo/` are outside the pnpm workspace and have their own `npm test`.
-They were not re-run for this page (the last recorded count, on 2026-10-31, was 111 dashboard tests
-and 3 attacker-api tests).
+`pnpm --filter @falsedoor/api test:db` runs the database tests against a disposable Postgres
+(`DATABASE_URL`); CI does this on every push. `apps/dashboard` and `attacker-demo/` are outside the
+pnpm workspace and have their own `npm test`.
 
-### Lint
-
-`pnpm lint` runs `biome check .`, which covers lint rules, formatting and import sorting.
-
-- **Lint rules (`biome lint .`): 0 errors, 47 warnings.** The warnings are deliberate idioms
-  (`(map.set(k, v), v)` in hot paths, `any` in test fixtures, array-index keys in static lists) and
-  a11y nits in the copied design-system primitives.
-- **`pnpm lint` on a clean LF checkout: 34 errors, all in `apps/dashboard`** (26 formatting, 8 import
-  ordering), introduced by the UI revamp in commit `50d9f0d`. They are auto-fixable with
-  `pnpm exec biome check --write apps/dashboard`. Until that lands, the `pnpm lint` step in
-  `ci.yml` fails.
-- **On a Windows checkout, `pnpm lint` shows about 246 more format errors.** They are all CRLF line
-  endings written by `core.autocrlf=true`, not real diffs. The repository already has a
-  `.gitattributes` with `* text=auto eol=lf` (added in `50d9f0d`), and every file in the index is LF
-  (`git ls-files --eol` on a fresh checkout reports `i/lf w/lf` for all 344 files). A working copy
-  checked out before that file existed keeps its CRLF files until they are rewritten. To fix it,
-  commit or set aside local changes first, then run `git checkout-index --force --all`, which
-  overwrites the working files from the index. A fresh clone or worktree is clean.
-
-Three suppressions are explicit and give their reason in the code or config: the control-character
-regex in `apps/decoy-web/src/server.ts` (it strips attacker input before logging), the ATT&CK matrix
-CSS-grid heatmap (`<table>` would break the layout; ARIA roles carry the structure), and the generic
-fetch hooks in `apps/dashboard/lib/hooks.js`. CSS is excluded from Biome because its parser does not
-yet understand Tailwind v4's `@theme inline` / `@custom-variant` at-rules.
+`pnpm lint` (`biome check .`: rules, formatting, import order) reports 0 errors. The remaining
+warnings are deliberate idioms (`(map.set(k, v), v)` in hot paths, `any` in test fixtures, array-index
+keys in static lists). CSS is excluded, because Biome's parser does not yet understand Tailwind v4's
+`@theme inline` / `@custom-variant` at-rules.
 
 ### Locked detection numbers
 
@@ -181,13 +199,12 @@ control channel is pull-only.
 
 What is proven: **nothing on Linux yet.** The only recorded run is on Docker Desktop: 10/13, with three
 honest failures because Docker Desktop runs containers in a VM where host firewall rules can't
-apply. That figure is from the original web + ssh decoy set; the six-decoy `acme-shop` example runs
-more checks.
+apply. That figure is from the original web + ssh decoy set. The six-decoy `acme-shop` example gave
+20/33 on 2026-12-25, with outbound connections as the only failures.
 
-Next step (owner): register a self-hosted Linux runner and enable `.github/workflows/selftest.yml`,
-or run the steps in `infra/victim/DEPLOY-EC2.md` by hand. See `docs/containment/README.md` for the
-runner setup and what a passing result means. Passing outputs are stored as
-`docs/containment/selftest-<date>.txt`.
+Next step: run `.github/workflows/selftest.yml` from the Actions tab, or the steps in
+`infra/victim/DEPLOY-EC2.md` by hand. See `docs/containment/README.md` for what a passing result
+means. Passing outputs are stored as `docs/containment/selftest-<date>.txt`.
 
 ---
 
@@ -238,14 +255,12 @@ A manual run from a branch builds without pushing.
 | **K: Response + cost caps** | Auto-block policy (off by default, monitor/enforce, audited, undo), Block 24h from Slack (signed interactive actions), allowlist suggestions, global/org/project LLM caps with plan defaults and an AI usage meter (migration 0012) | ps-attacker replay → `auto` 24 h block in 2 s; undo audited; forged Slack signature 401, signed click → `slack` block by the mapped member |
 | **L: Deception quality** | Per-template markup, CSS and 404s, second-order assets, per-build bait from a stored seed (`--reseed`), response jitter, per-visitor HMAC honeytokens with mint→use attribution panel, opt-in threshold jitter (migration 0013) | Unit/integration tests only (decoy-web 35, agent 39). Golden scores unchanged; 80/80 conformance vectors still pass |
 
-Not yet seen in a browser: Phase 2 onboarding/sample-data UI and all Phase 3 dashboard panels.
-
 ## Known gaps
 
 | ID | Gap | Where it stands |
 |---|---|---|
 | G5 | Worker re-read per ingest | **Done (Phase 2 H):** one coalesced job per (project, source) with a 1 s debounce; 5,000-event burst went from 100 jobs / 24–54 s to 7–11 jobs / 5.5–9.8 s (see PERFORMANCE.md). Still a bounded 24 h window read per run, because the rules need the whole chain |
-| G8 | Drizzle snapshots | **Done (Phase 0):** baseline at 0006; migrations now run to 0009 with no drift |
+| G8 | Drizzle snapshots | **Done (Phase 0):** baseline at 0006; migrations now run to 0014 with no drift |
 | G8 | Deploy, metrics, backups | **Built (Phase 2 H):** `/metrics` (Prometheus), gated `deploy.yml` (SSH target; ECS is a TODO), `scripts/ops/backup.sh` + `restore-test.sh` (both run against a scratch DB). Workflow never run; needs the secrets in OPERATIONS.md |
 | G10 | No geo/ASN enrichment | Phase 4 |
 | G6 (rest) | All seven web decoy templates share one stylesheet and `page()` helper; the `.env` bait's `APP_KEY` decodes to "This is not a real key at all!!!"; `sqlDump` has a fixed `pg_dump version 14.9` banner; no second-order assets (`/wp-includes/` etc. all 404 alike); canned responses come back in under a millisecond; one honeytoken value per deployment, so a leak can't be attributed to a visitor; detection thresholds are readable in the repo | Planned: Phase 3, stream L |

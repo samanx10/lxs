@@ -6,12 +6,12 @@ Docker Desktop's VM. This folder holds the evidence: dated `falsedoor selftest` 
 host, named `selftest-<YYYY-MM-DD>.txt`.
 
 Until a file like that exists here, the containment claim is "built, not yet proven". See
-`docs/STATUS.md`.
+`docs/STATUS.md` and item 1 of `docs/NOT-PROVEN.md`.
 
 ## How the proof is produced
 
 `.github/workflows/selftest.yml` runs on a schedule (Mondays 04:23 UTC) and on demand. On a
-self-hosted Linux runner it:
+fresh GitHub-hosted Ubuntu VM (Docker Engine, passwordless sudo) it:
 
 1. installs the workspace and builds the SDK;
 2. builds the five sensor images from the commit (`infra/victim/build-images.sh`), or, on a manual
@@ -25,50 +25,18 @@ self-hosted Linux runner it:
    commits it here as `docs/containment/selftest-<date>.txt` (only on a pass);
 8. tears the stack down (`down -v`) and deletes `.env.falsedoor` and `.falsedoor/secrets`.
 
-The job is skipped unless the repository variable `SELFTEST_ENABLED` is `true`, so the workflow
-does nothing until a runner exists.
+Optional settings (Settings → Secrets and variables → Actions):
 
-## Registering the runner
+| Name | Kind | Purpose |
+|---|---|---|
+| `SELFTEST_COMMIT` | variable | `true` commits `docs/containment/selftest-<date>.txt` on a pass. The push uses `GITHUB_TOKEN`, so the branch must accept it (branch protection usually blocks this on `main`; leave it off and copy the artifact in a PR instead) |
+| `FALSEDOOR_SELFTEST_ENDPOINT` | variable | The platform URL. Without it a placeholder is used, the platform egress probe hits an unresolvable host, and the agent → platform check is reported as skipped |
+| `FALSEDOOR_SELFTEST_INGEST_KEY` | secret | A real ingest key for a dedicated test project. Without it a placeholder is used and no events reach a platform |
+| `IMAGE_NAMESPACE` | variable | Only for `images: registry` runs. Defaults to `ghcr.io/samanx10/falsedoor` |
 
-Use a disposable Linux host that runs nothing else: the decoys on it are meant to be attacked.
-An EC2 instance set up as in `infra/victim/DEPLOY-EC2.md` (steps 1 to 3) works. Docker Desktop does
-not; the workflow refuses to run there.
-
-1. **Host:** Ubuntu 24.04 or Amazon Linux 2023, at least 2 vCPU / 4 GB (`t3.medium`), Docker Engine
-   with the Compose v2 plugin and `iptables`. `sudo bash infra/victim/ec2-bootstrap.sh` installs
-   these on a fresh EC2 host. Use IMDSv2-only on EC2.
-2. **Runner user:** create a dedicated user (for example `gha`), add it to the `docker` group, and
-   give it passwordless sudo. The workflow needs root for `ds-firewall.sh`, `iptables -C` and the
-   selftest run itself:
-
-   ```bash
-   sudo useradd -m -s /bin/bash gha
-   sudo usermod -aG docker gha
-   echo 'gha ALL=(ALL) NOPASSWD: ALL' | sudo tee /etc/sudoers.d/gha-runner
-   sudo chmod 0440 /etc/sudoers.d/gha-runner
-   ```
-
-   That is broad, and acceptable only because the host is disposable and dedicated to this job.
-3. **Free ports:** the example publishes 3001 (shop), 2222 (Cowrie), 6380 (Redis decoy) and 5433
-   (Postgres decoy) on the host. Nothing else may hold them.
-4. **Register the runner:** in GitHub, **Settings → Actions → Runners → New self-hosted runner →
-   Linux**, then follow the shown `config.sh` commands as the `gha` user. Keep the default labels
-   (`self-hosted`, `Linux`, `X64` or `ARM64`); the workflow targets `[self-hosted, linux]`. Install
-   it as a service (`sudo ./svc.sh install gha && sudo ./svc.sh start`).
-5. **Repository variables and secrets** (Settings → Secrets and variables → Actions):
-
-   | Name | Kind | Required | Purpose |
-   |---|---|---|---|
-   | `SELFTEST_ENABLED` | variable | yes | `true` turns the job on |
-   | `SELFTEST_COMMIT` | variable | no | `true` commits `docs/containment/selftest-<date>.txt` on a pass. The push uses `GITHUB_TOKEN`, so the branch must accept it (branch protection usually blocks this on `main`; leave it off and copy the artifact in a PR instead) |
-   | `FALSEDOOR_SELFTEST_ENDPOINT` | variable | no | The platform URL. Without it a placeholder is used, the platform egress probe hits an unresolvable host, and the agent → platform check is reported as skipped |
-   | `FALSEDOOR_SELFTEST_INGEST_KEY` | secret | no | A real ingest key for a dedicated test project. Without it a placeholder is used and no events reach a platform |
-   | `IMAGE_NAMESPACE` | variable | no | Only for `images: registry` runs. Defaults to `ghcr.io/samanx10/falsedoor` |
-
-6. **First run:** Actions → **Selftest (containment)** → **Run workflow**. Download the artifact and
-   check it as below. Public repositories: GitHub advises against self-hosted runners on public
-   repos, because a fork's pull request could run code on them. This workflow has no
-   `pull_request` trigger, but keep the repo's "require approval for fork workflows" setting on.
+**First run:** Actions → **Selftest (containment)** → **Run workflow**. Download the artifact and check
+it as below. The proof covers Docker Engine on Ubuntu; for another distribution, run it by hand
+there (last section).
 
 ## Reading the result
 

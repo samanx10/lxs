@@ -1,9 +1,8 @@
 # Scheduled containment proof: bring up examples/acme-shop on a real Linux host, install the host
 # firewall rules, and run `falsedoor selftest` with root so the DOCKER-USER/INPUT check is counted.
 #
-# Disabled until a runner exists: the job only runs when the repository variable
-# SELFTEST_ENABLED is 'true'. Setup, runner registration and what the result means:
-# docs/containment/README.md.
+# Runs on a GitHub-hosted Ubuntu VM: a real Linux host with Docker Engine and passwordless sudo.
+# What the result means: docs/containment/README.md.
 #
 # Output: always uploaded as the `selftest-<date>` artifact. When the repository variable
 # SELFTEST_COMMIT is also 'true' and selftest passes, the workflow commits
@@ -31,8 +30,7 @@ concurrency:
 
 jobs:
   selftest:
-    if: vars.SELFTEST_ENABLED == 'true'
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: write # only used by the opt-in commit step
