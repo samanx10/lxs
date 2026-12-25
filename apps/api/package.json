@@ -16,28 +16,31 @@
     "db:org-kill-switch": "tsx --env-file-if-exists=../../.env src/db/org-kill-switch.ts",
     "db:set-plan": "tsx --env-file-if-exists=../../.env src/db/set-plan.ts",
     "db:seed:saman": "tsx --env-file-if-exists=../../.env src/db/seed-saman.ts",
-    "test": "node --test --import tsx test/*.test.ts"
+    "test": "node --test --import tsx test/*.test.ts",
+    "test:db": "FALSEDOOR_DB_TESTS=1 node --test --import tsx test/db.test.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
+    "@falsedoor/detection": "workspace:*",
+    "@falsedoor/schema": "workspace:*",
     "@fastify/cookie": "^11.0.2",
     "@fastify/cors": "^11.0.1",
     "@fastify/rate-limit": "^10.3.0",
-    "@falsedoor/detection": "workspace:*",
-    "@falsedoor/schema": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.6.0",
     "fastify-plugin": "^5.0.1",
+    "nodemailer": "^11.1.0",
     "pg-boss": "^10.1.6",
     "postgres": "^3.4.7",
     "prom-client": "^15.1.3",
     "ulid": "^2.3.0",
-    "zod": "^4.1.12"
+    "zod": "^4.1.12",
+    "tsx": "^4.20.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/nodemailer": "^8.0.2",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.20.0",
     "typescript": "5.9.3"
   }
 }

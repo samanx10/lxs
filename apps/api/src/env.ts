@@ -32,7 +32,11 @@ const EnvSchema = z.object({
     .int()
     .positive()
     .default(24 * 7),
+  // Unset: on in production, off elsewhere.
   COOKIE_SECURE: bool,
+  // Proxies whose X-Forwarded-For is believed: comma-separated IPs, CIDRs or the names loopback,
+  // linklocal, uniquelocal. Anyone else could forge it and dodge the per-IP limits.
+  TRUST_PROXY: z.string().default('loopback,linklocal,uniquelocal'),
   CORS_ORIGINS: z
     .string()
     .default('http://localhost:3000,http://localhost:3010,http://localhost:5173'),
@@ -74,7 +78,7 @@ const EnvSchema = z.object({
   LLM_DEBOUNCE_SECONDS: z.coerce.number().int().nonnegative().default(15),
   // Identity and tenancy. APP_URL is the dashboard origin used in emailed links.
   APP_URL: z.string().url().default('http://localhost:3000'),
-  // console: log the mail (dev). resend: Resend HTTP API. smtp: not bundled yet (see lib/mailer.ts).
+  // console: log the mail (dev). resend: Resend HTTP API. smtp: any SMTP server (SMTP_URL).
   MAIL_TRANSPORT: z.enum(['console', 'resend', 'smtp']).default('console'),
   MAIL_FROM: z.string().min(3).default('Falsedoor <no-reply@falsedoor.example>'),
   RESEND_API_KEY: z.string().optional(),
@@ -127,6 +131,9 @@ export function decodeKey32(v: string): Buffer | null {
   return null;
 }
 
+const isLocal = (url: string) =>
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname);
+
 function load(): Env {
   const parsed = EnvSchema.safeParse(process.env);
   if (!parsed.success) {
@@ -138,6 +145,9 @@ function load(): Env {
   const env = {
     ...parsed.data,
     PUBLIC_URL: parsed.data.PUBLIC_URL ?? `http://localhost:${parsed.data.PORT}`,
+    COOKIE_SECURE: process.env.COOKIE_SECURE
+      ? parsed.data.COOKIE_SECURE
+      : parsed.data.NODE_ENV === 'production',
   };
   if (env.NODE_ENV === 'production' && env.SESSION_SECRET === 'dev-only-session-secret-change-me') {
     console.error('SESSION_SECRET must be set in production');
@@ -169,6 +179,26 @@ function load(): Env {
     (env.NODE_ENV !== 'development' || !['127.0.0.1', '::1', 'localhost'].includes(env.HOST))
   ) {
     console.error('DEV_AUTH_BYPASS is allowed only in development when HOST is loopback');
+    process.exit(1);
+  }
+  if (env.NODE_ENV === 'production' && isLocal(env.APP_URL)) {
+    console.error('APP_URL must be the public dashboard URL in production (it goes into emails)');
+    process.exit(1);
+  }
+  if (env.NODE_ENV === 'production' && isLocal(env.DASHBOARD_URL)) {
+    console.error(
+      'DASHBOARD_URL must be the public dashboard URL in production (it goes into alerts)',
+    );
+    process.exit(1);
+  }
+  if (env.NODE_ENV === 'production' && env.MAIL_TRANSPORT === 'console') {
+    console.warn(
+      'MAIL_TRANSPORT=console: verification and password reset links are only written to this log. ' +
+        'Set MAIL_TRANSPORT=smtp or resend before anyone signs up.',
+    );
+  }
+  if (env.MAIL_TRANSPORT === 'smtp' && !env.SMTP_URL) {
+    console.error('MAIL_TRANSPORT=smtp requires SMTP_URL, e.g. smtps://user:pass@smtp.example.com');
     process.exit(1);
   }
   if (env.MAIL_TRANSPORT === 'resend' && !env.RESEND_API_KEY) {

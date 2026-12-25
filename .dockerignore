@@ -1,0 +1,15 @@
+# Keep local secrets, installs and build output out of every image build context.
+**/.git
+**/.env
+**/.env.*
+!**/.env*.example
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/coverage
+**/secrets
+**/var/exports
+**/*.log
+**/*.tgz
+**/.DS_Store

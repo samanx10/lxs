@@ -1,18 +1,18 @@
-# Deploy the platform API (G8 / Phase 2 stream H).
+# Deploy the platform: API and dashboard (G8 / Phase 2 stream H).
 #
-#   build   images/api.Dockerfile -> registry, tagged with the commit SHA (+ the deploy tag)
+#   build   images/api.Dockerfile and images/dashboard.Dockerfile -> registry, tagged with the
+#           commit SHA (+ the deploy tag)
 #   deploy  GitHub environment `production` (add required reviewers there for manual approval),
 #           then scripts/deploy/deploy.sh: one-off migrations, restart, readiness check
 #
 # Triggers: a `deploy-*` tag push (e.g. deploy-2026-11-23.1), or a manual run.
 #
-# The dashboard is not built here: there is no dashboard Dockerfile yet (apps/dashboard is
-# deployed separately; see docs/OPERATIONS.md).
-#
 # Configuration (Settings -> Secrets and variables -> Actions; environment-scoped where noted).
 # Nothing secret lives in this file or the repo.
 #   vars.API_IMAGE              image repo without tag. Default ghcr.io/<owner>/falsedoor-api.
 #                               For ECR: <acct>.dkr.ecr.<region>.amazonaws.com/falsedoor-api
+#   vars.DASHBOARD_IMAGE        same for the dashboard. Default ghcr.io/<owner>/falsedoor-dashboard.
+#   vars.SITE_URL               public dashboard URL, baked into its canonical and social links
 #   vars.AWS_REGION             needed for ECR and the ecs target
 #   vars.AWS_ROLE_ARN           IAM role trusted for this repo via GitHub OIDC (ECR push, ECS deploy)
 #   vars.DEPLOY_TARGET          ssh (default) | ecs (ecs is a TODO in deploy.sh)
@@ -33,7 +33,11 @@ on:
         type: boolean
         default: false
       image:
-        description: Full image reference to deploy when skip_build is set (repo@sha256:... or repo:tag)
+        description: Full API image reference to deploy when skip_build is set (repo@sha256:... or repo:tag)
+        type: string
+        required: false
+      dashboard_image:
+        description: Full dashboard image reference when skip_build is set (empty = leave the dashboard as it is)
         type: string
         required: false
 
@@ -46,10 +50,11 @@ concurrency:
 
 env:
   API_IMAGE: ${{ vars.API_IMAGE || format('ghcr.io/{0}/falsedoor-api', github.repository_owner) }}
+  DASHBOARD_IMAGE: ${{ vars.DASHBOARD_IMAGE || format('ghcr.io/{0}/falsedoor-dashboard', github.repository_owner) }}
 
 jobs:
   build:
-    name: Build and push API image
+    name: Build and push images
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.skip_build) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -59,6 +64,7 @@ jobs:
       id-token: write # AWS OIDC (ECR)
     outputs:
       image: ${{ steps.ref.outputs.image }}
+      dashboard_image: ${{ steps.ref.outputs.dashboard_image }}
     steps:
       - uses: actions/checkout@v4
 
@@ -69,6 +75,7 @@ jobs:
           set -euo pipefail
           repo="$(echo "${API_IMAGE}" | tr '[:upper:]' '[:lower:]')"
           echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "dashboard=$(echo "${DASHBOARD_IMAGE}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
           if [[ "$repo" == *.dkr.ecr.*.amazonaws.com/* ]]; then echo "ecr=true" >> "$GITHUB_OUTPUT"; else echo "ecr=false" >> "$GITHUB_OUTPUT"; fi
 
       - uses: docker/setup-buildx-action@v3
@@ -114,16 +121,46 @@ jobs:
           cache-from: type=gha,scope=api
           cache-to: type=gha,scope=api,mode=max
 
+      - id: meta-dashboard
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.repo.outputs.dashboard }}
+          tags: |
+            type=sha,format=long
+            type=ref,event=tag
+
+      - id: build-dashboard
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: images/dashboard.Dockerfile
+          platforms: linux/amd64
+          push: true
+          build-args: |
+            SITE_URL=${{ vars.SITE_URL }}
+          tags: ${{ steps.meta-dashboard.outputs.tags }}
+          labels: ${{ steps.meta-dashboard.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=dashboard
+          cache-to: type=gha,scope=dashboard,mode=max
+
       - id: ref
-        name: Pin the digest
+        name: Pin the digests
         shell: bash
         env:
           REPO: ${{ steps.repo.outputs.repo }}
           DIGEST: ${{ steps.build.outputs.digest }}
+          DASHBOARD_REPO: ${{ steps.repo.outputs.dashboard }}
+          DASHBOARD_DIGEST: ${{ steps.build-dashboard.outputs.digest }}
         run: |
           echo "image=${REPO}@${DIGEST}" >> "$GITHUB_OUTPUT"
-          echo "### API image" >> "$GITHUB_STEP_SUMMARY"
-          echo "\`${REPO}@${DIGEST}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "dashboard_image=${DASHBOARD_REPO}@${DASHBOARD_DIGEST}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Images"
+            echo "- API: \`${REPO}@${DIGEST}\`"
+            echo "- dashboard: \`${DASHBOARD_REPO}@${DASHBOARD_DIGEST}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Migrate and restart (production)
@@ -139,6 +176,7 @@ jobs:
       id-token: write # AWS OIDC (ecs target, or ECR pulls through the host role are host-side)
     env:
       IMAGE: ${{ needs.build.outputs.image || inputs.image }}
+      DEPLOY_DASHBOARD_IMAGE: ${{ needs.build.outputs.dashboard_image || inputs.dashboard_image }}
       DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'ssh' }}
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
       DEPLOY_USER: ${{ vars.DEPLOY_USER }}
@@ -188,6 +226,7 @@ jobs:
         run: |
           {
             echo "### Deployed"
-            echo "- image: \`${IMAGE}\`"
+            echo "- API: \`${IMAGE}\`"
+            echo "- dashboard: \`${DEPLOY_DASHBOARD_IMAGE:-unchanged}\`"
             echo "- target: ${DEPLOY_TARGET}"
           } >> "$GITHUB_STEP_SUMMARY"

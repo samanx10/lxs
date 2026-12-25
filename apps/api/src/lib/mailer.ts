@@ -5,10 +5,9 @@
  *   so verification, reset and invite flows can be completed locally without a
  *   provider. Never use it in production: the links are bearer secrets.
  * - `resend`: Resend's HTTP API (`RESEND_API_KEY`). Plain `fetch`, no SDK.
- * - `smtp`: not bundled. TODO: add `nodemailer` (or similar) and implement
- *   `SmtpMailer` against `SMTP_URL`. Until then selecting it fails at boot,
- *   loudly, rather than silently dropping mail.
+ * - `smtp`: any SMTP server, through nodemailer (`SMTP_URL`).
  */
+import { createTransport, type Transporter } from 'nodemailer';
 import { env } from '../env.js';
 
 export interface MailMessage {
@@ -75,6 +74,32 @@ export class ResendMailer implements Mailer {
   }
 }
 
+/** Any SMTP server, from a URL such as smtps://user:pass@smtp.example.com:465. */
+export class SmtpMailer implements Mailer {
+  readonly transport = 'smtp' as const;
+  private readonly client: Transporter;
+  constructor(
+    url: string,
+    private readonly from: string,
+  ) {
+    this.client = createTransport({
+      url,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
+    });
+  }
+  async send(m: MailMessage): Promise<void> {
+    await this.client.sendMail({
+      from: this.from,
+      to: m.to,
+      subject: m.subject,
+      text: m.text,
+      ...(m.html ? { html: m.html } : {}),
+    });
+  }
+}
+
 /** Test double: keeps every message in memory. */
 export class MemoryMailer implements Mailer {
   readonly transport = 'memory' as const;
@@ -88,6 +113,7 @@ export function createMailer(cfg: {
   MAIL_TRANSPORT: 'console' | 'resend' | 'smtp';
   MAIL_FROM: string;
   RESEND_API_KEY?: string;
+  SMTP_URL?: string;
 }): Mailer {
   switch (cfg.MAIL_TRANSPORT) {
     case 'console':
@@ -96,10 +122,8 @@ export function createMailer(cfg: {
       if (!cfg.RESEND_API_KEY) throw new Error('MAIL_TRANSPORT=resend requires RESEND_API_KEY');
       return new ResendMailer(cfg.RESEND_API_KEY, cfg.MAIL_FROM);
     case 'smtp':
-      // TODO(identity): implement SmtpMailer once an SMTP client dependency is approved.
-      throw new Error(
-        'MAIL_TRANSPORT=smtp is not implemented yet (no SMTP client is bundled). Use resend or console.',
-      );
+      if (!cfg.SMTP_URL) throw new Error('MAIL_TRANSPORT=smtp requires SMTP_URL');
+      return new SmtpMailer(cfg.SMTP_URL, cfg.MAIL_FROM);
   }
 }
 

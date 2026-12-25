@@ -30,7 +30,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: env.LOG_LEVEL, redact: ['req.headers.authorization', 'req.headers.cookie'] },
     genReqId: () => ulid(),
-    trustProxy: true,
+    trustProxy: env.TRUST_PROXY.split(',').map((s) => s.trim()),
     bodyLimit: env.MAX_BODY_BYTES,
   });
 

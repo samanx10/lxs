@@ -7,6 +7,8 @@ the ECS path is sketched in `scripts/deploy/deploy.sh` but not implemented.
 | Piece | Where |
 |---|---|
 | API image | `images/api.Dockerfile` (one image; `ROLE=api\|worker\|all`) |
+| Dashboard image | `images/dashboard.Dockerfile` |
+| Production compose | `infra/platform/docker-compose.prod.yml`, `Caddyfile.prod`, `production.env.example` |
 | Deploy workflow | `.github/workflows/deploy.yml` → `scripts/deploy/deploy.sh` |
 | Metrics | `GET /metrics` (Prometheus text), `apps/api/src/plugins/metrics.ts` |
 | Backups | `scripts/ops/backup.sh`, `scripts/ops/restore-test.sh` |
@@ -37,6 +39,14 @@ GitHub (deploy workflow): `DEPLOY_SSH_KEY` and `DEPLOY_SSH_KNOWN_HOSTS` as **pro
 environment secrets**; `AWS_ROLE_ARN` as a variable (OIDC, no long-lived AWS keys). Non-secret
 settings (`NODE_ENV=production`, `PUBLIC_URL`, `APP_URL`, `DASHBOARD_URL`, `CORS_ORIGINS`,
 `COOKIE_SECURE=true`, `MAIL_FROM`, ...) live in the same `.env`; see `apps/api/src/env.ts`.
+In production the API refuses to start with default secrets or with a localhost `APP_URL` or
+`DASHBOARD_URL`.
+
+**Client addresses.** Login and signup limits are per address, taken from `X-Forwarded-For` only
+when the connection comes from a proxy in `TRUST_PROXY` (default: loopback and private ranges).
+Never publish the API port itself. If a CDN or load balancer sits in front of Caddy, add its ranges
+to `TRUST_PROXY` **and** to `trusted_proxies` in `Caddyfile.prod`, or every visitor shares one
+address.
 
 ---
 
@@ -47,20 +57,23 @@ settings (`NODE_ENV=production`, `PUBLIC_URL`, `APP_URL`, `DASHBOARD_URL`, `CORS
 1. Instance with Docker + the compose plugin, `curl`, and the AWS CLI if the image is in ECR.
    Give it an instance role with `ecr:GetAuthorizationToken` + pull on the repository, and
    `s3:PutObject`/`s3:ListBucket`/`s3:GetObject` on the backup prefix (section 4).
-2. Create `/opt/falsedoor/` owned by the deploy user with:
-   - `docker-compose.yml`: start from `infra/platform/docker-compose.platform.yml`, replace the
-     api service's `build:` block with `image: ${FALSEDOOR_API_IMAGE}`, set `NODE_ENV: production`,
-     bind Postgres to loopback (or use RDS and drop the postgres service), and add
-     `METRICS_TOKEN: ${METRICS_TOKEN:-}` to the api environment. Use the `proxy` profile (Caddy)
-     for TLS.
-   - `.env` with the secrets from section 1. `deploy.sh` maintains the `FALSEDOOR_API_IMAGE=` line.
+2. Point two DNS names under one domain at the host (e.g. `app.` and `api.`), and open ports 80
+   and 443 only. Create `/opt/falsedoor/` owned by the deploy user with, from `infra/platform/`:
+   - `docker-compose.prod.yml` and `Caddyfile.prod`, unchanged. Caddy gets the certificates;
+     Postgres is not published and the API is bound to loopback.
+   - `.env`: copy `production.env.example`, fill in the required values, `chmod 600`.
+     `deploy.sh` maintains the `FALSEDOOR_API_IMAGE=` and `FALSEDOOR_DASHBOARD_IMAGE=` lines.
+   The first deploy migrates before the stack is up, so start the database once by hand:
+   `docker compose -f docker-compose.prod.yml up -d postgres` (put any value in the two image
+   lines until the first deploy fills them in). After it, `up -d` starts Caddy.
 3. Add the deploy user's public key to `~/.ssh/authorized_keys`; put the private key in the
    GitHub `production` environment as `DEPLOY_SSH_KEY`, and the host key
    (`ssh-keyscan -H <host>`, checked against the console fingerprint) as `DEPLOY_SSH_KNOWN_HOSTS`.
 4. In GitHub: create the `production` environment with **required reviewers** (this is the manual
    approval gate) and, optionally, restrict it to `deploy-*` tags. Set variables `DEPLOY_HOST`,
    `DEPLOY_USER`, `DEPLOY_PATH` (default `/opt/falsedoor`), and repository variables `API_IMAGE`
-   (e.g. `<acct>.dkr.ecr.<region>.amazonaws.com/falsedoor-api`; default GHCR), `AWS_REGION`,
+   (e.g. `<acct>.dkr.ecr.<region>.amazonaws.com/falsedoor-api`; default GHCR), `DASHBOARD_IMAGE`,
+   `SITE_URL` (the public dashboard URL, used in its canonical and social links), `AWS_REGION`,
    `AWS_ROLE_ARN` (a role trusting `token.actions.githubusercontent.com` for this repo, allowed
    to push to that ECR repository).
 
@@ -72,12 +85,12 @@ git tag deploy-$(date -u +%Y%m%d).1 && git push origin --tags
 
 or run **Deploy** manually from the Actions tab. The workflow:
 
-1. builds `images/api.Dockerfile` and pushes `:sha-<commit>` (+ the tag name), pinned by digest;
+1. builds the API and dashboard images and pushes `:sha-<commit>` (+ the tag name), pinned by digest;
 2. waits for approval on the `production` environment;
 3. runs `scripts/deploy/deploy.sh` over SSH: pin `FALSEDOOR_API_IMAGE` in `.env`, `docker compose pull`,
-   **migrations as a one-off** (`docker compose run --rm --no-deps api pnpm db:migrate`; on
+   **migrations as a one-off** (`docker compose run --rm --no-deps api node --import tsx src/db/migrate.ts`; on
    failure the previous pin is restored and the running service is not touched), then
-   `docker compose up -d --no-deps api`, then waits for `/readyz`.
+   `docker compose up -d --no-deps api`, waits for `/readyz`, then restarts the dashboard.
 
 Migrations must stay backwards compatible with the previous release for the minute between the
 migration and the restart (add columns/tables first, drop in a later release). The API also
@@ -86,17 +99,18 @@ instead of crash-looping the service.
 
 ### Rollback
 
-Manual run of **Deploy** with `skip_build` checked and `image` set to the previous digest (it is
+Manual run of **Deploy** with `skip_build` checked and `image` (and `dashboard_image`, if that
+has to go back too) set to the previous digest (it is
 in the previous run's summary, and `deploy.sh` logs the previous pin). This redeploys the old
 image; it does **not** roll back migrations. If a migration itself has to be undone, restore from
 backup (section 4) or ship a forward fix.
 
 ### Dashboard
 
-There is no dashboard Dockerfile yet, so the workflow does not build it. Run it with
-`npm run build && npx next start` behind the same Caddy, or on a static/Node host, with
-`FALSEDOOR_API_URL` set at runtime (it reads `/api/config` per request; see `docs/PERFORMANCE.md` #2).
-Add it to `deploy.yml` once `images/dashboard.Dockerfile` exists.
+`images/dashboard.Dockerfile` runs the Next.js standalone server as a non-root user.
+`FALSEDOOR_API_URL` is read at runtime (`/api/config`; see `docs/PERFORMANCE.md` #2), so one image
+serves any environment. `SITE_URL` is a build argument, because the canonical and social links are
+rendered at build time.
 
 ---
 
@@ -251,7 +265,6 @@ dump name and restore time. Verified on 2026-11-23 against a scratch Postgres 16
 ## 5. Not done yet
 
 - ECS deploy target (`deploy.sh` exits with a TODO).
-- Dashboard image and its deploy.
 - A metrics listener for `ROLE=worker` processes.
 - AWS resources themselves (backup bucket, Secrets Manager entries, WAF, status page): owner
   items, see `docs/IMPLEMENTATION-PLAN.md` H6.

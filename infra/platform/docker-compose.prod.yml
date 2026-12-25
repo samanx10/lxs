@@ -1,0 +1,83 @@
+# Falsedoor platform for one production host: Postgres, API + worker, dashboard, and Caddy for TLS.
+#
+#   cp infra/platform/production.env.example .env     # next to this file on the host; fill it in, chmod 600
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Only Caddy is published. The API trusts X-Forwarded-For from private addresses, so its port must
+# never be reachable from outside; it is bound to loopback for the deploy health check.
+name: falsedoor
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: falsedoor
+      POSTGRES_DB: falsedoor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U falsedoor -d falsedoor"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  api:
+    image: ${FALSEDOOR_API_IMAGE:?set FALSEDOOR_API_IMAGE in .env}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Secrets and optional settings (mail, captcha, LLM, limits) come straight from .env.
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      ROLE: all
+      HOST: 0.0.0.0
+      PORT: "8080"
+      DATABASE_URL: postgres://falsedoor:${POSTGRES_PASSWORD}@postgres:5432/falsedoor
+      PUBLIC_URL: https://${API_DOMAIN:?set API_DOMAIN in .env}
+      APP_URL: https://${DASHBOARD_DOMAIN:?set DASHBOARD_DOMAIN in .env}
+      DASHBOARD_URL: https://${DASHBOARD_DOMAIN}
+      CORS_ORIGINS: https://${DASHBOARD_DOMAIN}
+      COOKIE_SECURE: "true"
+      DEMO_MODE: "false"
+      EXPORT_DIR: /data/exports
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - exports:/data/exports
+    logging: &logs
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  dashboard:
+    image: ${FALSEDOOR_DASHBOARD_IMAGE:?set FALSEDOOR_DASHBOARD_IMAGE in .env}
+    restart: unless-stopped
+    environment:
+      FALSEDOOR_API_URL: https://${API_DOMAIN}
+    logging: *logs
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [api, dashboard]
+    environment:
+      API_DOMAIN: ${API_DOMAIN}
+      DASHBOARD_DOMAIN: ${DASHBOARD_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logs
+
+volumes:
+  pgdata:
+  exports:
+  caddy_data:
+  caddy_config:

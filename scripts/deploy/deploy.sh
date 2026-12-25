@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Deploy one API image: run migrations as a one-off, then restart the service (G8).
+# Deploy the API image (migrations as a one-off, then a restart) and, when given, the dashboard image (G8).
 # Called by .github/workflows/deploy.yml; runnable by hand with the same env.
 #
 #   IMAGE=ghcr.io/acme/falsedoor-api@sha256:... DEPLOY_TARGET=ssh DEPLOY_HOST=10.0.0.5 scripts/deploy/deploy.sh
 #
 # Common env:
 #   IMAGE           required. Immutable reference (prefer the @sha256 digest the build produced).
+#   DEPLOY_DASHBOARD_IMAGE  optional. Dashboard image; empty leaves the running dashboard alone.
 #   DEPLOY_TARGET   ssh (default) | ecs
 #
 # ssh target: a host (EC2 or any VM) running the platform with docker compose.
@@ -16,8 +17,8 @@
 #   DEPLOY_KNOWN_HOSTS_FILE  known_hosts with the host's key; strict checking is always on
 #   DEPLOY_PATH          default /opt/falsedoor. Holds the compose file and its .env (secrets live there
 #                        or in the host's environment, never in this repo)
-#   DEPLOY_COMPOSE_FILE  default docker-compose.yml (relative to DEPLOY_PATH). Its api service must
-#                        use `image: ${FALSEDOOR_API_IMAGE}`; see docs/OPERATIONS.md
+#   DEPLOY_COMPOSE_FILE  default docker-compose.prod.yml (relative to DEPLOY_PATH). Its services use
+#                        `image: ${FALSEDOOR_API_IMAGE}` and `${FALSEDOOR_DASHBOARD_IMAGE}`
 #   DEPLOY_SERVICE       default api
 #   DEPLOY_HEALTH_URL    default http://127.0.0.1:8080/readyz (checked from the host)
 #
@@ -37,10 +38,10 @@ deploy_ssh() {
   echo "deploy: $IMAGE -> $user@$DEPLOY_HOST:${DEPLOY_PATH:-/opt/falsedoor}"
   # Arguments travel as positional parameters, never interpolated into the remote script.
   ssh "${ssh_opts[@]}" "$user@$DEPLOY_HOST" bash -s -- \
-    "$IMAGE" "${DEPLOY_PATH:-/opt/falsedoor}" "${DEPLOY_COMPOSE_FILE:-docker-compose.yml}" \
-    "${DEPLOY_SERVICE:-api}" "${DEPLOY_HEALTH_URL:-http://127.0.0.1:8080/readyz}" <<'REMOTE'
+    "$IMAGE" "${DEPLOY_PATH:-/opt/falsedoor}" "${DEPLOY_COMPOSE_FILE:-docker-compose.prod.yml}" \
+    "${DEPLOY_SERVICE:-api}" "${DEPLOY_HEALTH_URL:-http://127.0.0.1:8080/readyz}" "${DEPLOY_DASHBOARD_IMAGE:-}" <<'REMOTE'
 set -euo pipefail
-image="$1"; dir="$2"; file="$3"; svc="$4"; health="$5"
+image="$1"; dir="$2"; file="$3"; svc="$4"; health="$5"; dashboard="${6:-}"
 cd "$dir"
 compose=(docker compose -f "$file")
 
@@ -53,21 +54,22 @@ fi
 
 # Pin the image in .env so a later `compose up` or reboot keeps this version.
 touch .env
+pin() { # pin NAME VALUE
+  if grep -q "^$1=" .env; then sed -i "s#^$1=.*#$1=$2#" .env; else echo "$1=$2" >> .env; fi
+}
 previous="$(sed -n 's/^FALSEDOOR_API_IMAGE=//p' .env | tail -n1)"
-if grep -q '^FALSEDOOR_API_IMAGE=' .env; then
-  sed -i "s#^FALSEDOOR_API_IMAGE=.*#FALSEDOOR_API_IMAGE=${image}#" .env
-else
-  echo "FALSEDOOR_API_IMAGE=${image}" >> .env
-fi
+# Compose reads the whole file, so the dashboard must be pinned before any compose command.
+if [[ -n "$dashboard" ]]; then pin FALSEDOOR_DASHBOARD_IMAGE "$dashboard"; fi
+pin FALSEDOOR_API_IMAGE "$image"
 echo "remote: previous image ${previous:-<none>}"
 
 export FALSEDOOR_API_IMAGE="$image"
 "${compose[@]}" pull "$svc"
 
 echo "remote: running migrations (one-off)"
-if ! "${compose[@]}" run --rm --no-deps "$svc" pnpm db:migrate; then
+if ! "${compose[@]}" run --rm --no-deps "$svc" node --import tsx src/db/migrate.ts; then
   echo "remote: migration failed; restoring previous image pin, service left untouched" >&2
-  [[ -n "$previous" ]] && sed -i "s#^FALSEDOOR_API_IMAGE=.*#FALSEDOOR_API_IMAGE=${previous}#" .env
+  if [[ -n "$previous" ]]; then pin FALSEDOOR_API_IMAGE "$previous"; fi
   exit 1
 fi
 
@@ -77,6 +79,12 @@ echo "remote: restarting $svc"
 for _ in $(seq 1 60); do
   if curl -fsS "$health" >/dev/null 2>&1; then
     echo "remote: healthy ($health)"
+    # After the API, so a new dashboard never calls routes that do not exist yet.
+    if [[ -n "$dashboard" ]]; then
+      echo "remote: restarting dashboard"
+      "${compose[@]}" pull dashboard
+      "${compose[@]}" up -d --no-deps --wait --wait-timeout 90 dashboard
+    fi
     docker image prune -f >/dev/null || true
     exit 0
   fi

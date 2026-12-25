@@ -3,6 +3,7 @@
  * captcha verification, the role matrix, caps and the kill-switch CLI arguments.
  */
 import assert from 'node:assert/strict';
+import { type AddressInfo, createServer } from 'node:net';
 import { describe, it } from 'node:test';
 import { parseArgs } from '../src/db/org-kill-switch.ts';
 import { verifyCaptcha } from '../src/lib/captcha.ts';
@@ -14,6 +15,7 @@ import {
   inviteMessage,
   ResendMailer,
   resetPasswordMessage,
+  SmtpMailer,
   verifyEmailMessage,
 } from '../src/lib/mailer.ts';
 import { mintToken, parseToken, secretMatches } from '../src/lib/tokens.ts';
@@ -84,7 +86,7 @@ describe('mailer', () => {
     await assert.rejects(m.send(verifyEmailMessage('a@b.co', 'l')), /HTTP 422/);
   });
 
-  it('createMailer picks the transport and refuses smtp until implemented', () => {
+  it('createMailer picks the transport and refuses one without its credentials', () => {
     assert.equal(createMailer({ MAIL_TRANSPORT: 'console', MAIL_FROM: 'f' }).transport, 'console');
     assert.equal(
       createMailer({ MAIL_TRANSPORT: 'resend', MAIL_FROM: 'f', RESEND_API_KEY: 'k' }).transport,
@@ -94,10 +96,46 @@ describe('mailer', () => {
       () => createMailer({ MAIL_TRANSPORT: 'resend', MAIL_FROM: 'f' }),
       /RESEND_API_KEY/,
     );
-    assert.throws(
-      () => createMailer({ MAIL_TRANSPORT: 'smtp', MAIL_FROM: 'f' }),
-      /not implemented/,
+    assert.equal(
+      createMailer({ MAIL_TRANSPORT: 'smtp', MAIL_FROM: 'f', SMTP_URL: 'smtp://localhost:1' })
+        .transport,
+      'smtp',
     );
+    assert.throws(() => createMailer({ MAIL_TRANSPORT: 'smtp', MAIL_FROM: 'f' }), /SMTP_URL/);
+  });
+
+  it('smtp transport delivers the message to the server', async () => {
+    // A minimal SMTP server: enough of the dialogue for one plain-text message.
+    let data = '';
+    const server = createServer((sock) => {
+      let inData = false;
+      sock.write('220 test\r\n');
+      sock.on('data', (chunk) => {
+        const s = chunk.toString();
+        if (inData) {
+          data += s;
+          if (data.endsWith('\r\n.\r\n')) {
+            inData = false;
+            sock.write('250 ok\r\n');
+          }
+        } else if (s.startsWith('DATA')) {
+          inData = true;
+          sock.write('354 go\r\n');
+        } else if (s.startsWith('QUIT')) sock.end('221 bye\r\n');
+        else sock.write('250 ok\r\n');
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const m = new SmtpMailer(`smtp://127.0.0.1:${port}`, 'Falsedoor <no-reply@example.com>');
+      await m.send({ to: 'a@example.com', subject: 'Verify', text: 'link-goes-here' });
+      assert.match(data, /To: a@example\.com/);
+      assert.match(data, /Subject: Verify/);
+      assert.match(data, /link-goes-here/);
+    } finally {
+      server.close();
+    }
   });
 
   it('builds absolute app links with encoded query values', () => {

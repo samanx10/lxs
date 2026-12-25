@@ -1,0 +1,28 @@
+# TLS for docker-compose.prod.yml. Point both DNS names at this host first; Caddy gets the
+# certificates itself.
+#
+# Caddy drops any X-Forwarded-For a visitor sends and writes the real address. Behind a CDN or load
+# balancer, name its ranges here and in TRUST_PROXY, or everyone shares the CDN's address:
+#   {
+#   	servers {
+#   		trusted_proxies static 192.0.2.0/24
+#   	}
+#   }
+(common) {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	header -Server
+}
+
+{$API_DOMAIN} {
+	import common
+	# SSE needs unbuffered streaming
+	reverse_proxy api:8080 {
+		flush_interval -1
+	}
+}
+
+{$DASHBOARD_DOMAIN} {
+	import common
+	reverse_proxy dashboard:3000
+}
