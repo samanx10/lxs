@@ -241,11 +241,15 @@ function normalizeDatabaseLine(
     ];
   }
   const message = typeof rec.message === 'string' ? rec.message.slice(0, 2048) : '';
-  const failed = /failed|authentication failed|no password supplied/i.test(message);
-  const authOk = /connection (authenticated|authorized)/i.test(message);
-  const isConnect = /connection (received|authorized|authenticated)|disconnection:/i.test(message);
-  const closed = /disconnection:/i.test(message);
-  const verb = /statement:|execute /i.test(message)
+  // With log_statement=all the message carries the attacker's SQL: decide it is a statement first, so
+  // text inside the query ("select 'login failed'") cannot pass for a login or a disconnect.
+  const statement = /^(statement:|execute )/i.test(message);
+  const failed = !statement && /failed|no password supplied|not permitted to log in/i.test(message);
+  // One login logs "connection authenticated" and then "connection authorized": count only the second.
+  const authOk = !statement && /^connection authorized/i.test(message);
+  const isConnect = !statement && /^connection received/i.test(message);
+  const closed = !statement && /^disconnection:/i.test(message);
+  const verb = statement
     ? (message
         .match(/\b(SELECT|INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|COPY|GRANT|REVOKE)\b/i)?.[1]
         ?.toUpperCase() ?? 'SQL')
@@ -592,7 +596,8 @@ interface Bucket {
 
 /**
  * After 20 failed logins per minute from one source on one decoy, further failures are collapsed into a single
- * event with `count` = how many were folded in. Successes always pass through untouched.
+ * event with `count` = how many were folded in. Successes always pass through untouched. Database commands
+ * collapse the same way, per command (SELECT, FLUSHALL, ...), so a query loop cannot flood the platform.
  */
 export class AuthAggregator {
   /**
@@ -621,9 +626,10 @@ export class AuthAggregator {
   }
 
   push(ev: DecoyEvent): DecoyEvent[] {
-    if (ev.event_type !== 'auth.attempt' || ev.outcome === 'success') return [ev];
+    const db = ev.event_type === 'db.command';
+    if (!db && (ev.event_type !== 'auth.attempt' || ev.outcome === 'success')) return [ev];
     const minute = Math.floor(Date.parse(ev.timestamp) / 60_000);
-    const key = `${ev.decoy_id ?? '-'}|${ev.src_ip}`;
+    const key = `${ev.decoy_id ?? '-'}|${ev.src_ip}${db ? `|${ev.command ?? ''}` : ''}`;
     const out: DecoyEvent[] = [];
     let b = this.buckets.get(key);
     if (b && b.minute !== minute) {

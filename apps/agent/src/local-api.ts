@@ -5,7 +5,7 @@ import { isIP } from 'node:net';
 import path from 'node:path';
 import type { DecoyEvent } from '@falsedoor/schema';
 import { z } from 'zod';
-import type { PolicyStore } from './policy.js';
+import { type PolicyStore, policyEtag } from './policy.js';
 import type { Counters, Logger } from './telemetry.js';
 import { ulid } from './ulid.js';
 
@@ -22,23 +22,28 @@ export function agentSocketPath(runDir: string): string {
   return `${runDir}/agent/agent.sock`;
 }
 
-const MAX_BODY = 256 * 1024;
+const MAX_BODY = 1024 * 1024;
+const MAX_SIGNALS = 500;
+
+/** Attacker-controlled text is cut to fit, never refused: refusing would let a long URL hide the hit. */
+const cut = (max: number) => z.string().transform((s) => s.slice(0, max));
 
 export const SignalSchema = z.object({
   kind: z.enum(['asset.access', 'asset.blocked', 'honeytoken.use']),
   ip: z.string().max(64),
-  method: z.string().max(16).default('GET'),
-  path: z.string().max(2048),
+  method: cut(16).default('GET'),
+  path: cut(2048),
   ts: z.string().optional(),
   status: z.number().int().optional(),
-  asset: z.string().max(128).optional(),
+  asset: cut(128).optional(),
   critical: z.boolean().optional(),
   token_id: z.string().max(64).optional(),
 });
 export type Signal = z.infer<typeof SignalSchema>;
 
+/** Signals are validated one by one, so a bad one cannot take the rest of its batch with it. */
 const SignalsBody = z.object({
-  signals: z.array(SignalSchema).max(500),
+  signals: z.array(z.unknown()),
   dropped: z.number().int().nonnegative().optional(),
 });
 const SelftestBody = z.object({
@@ -98,11 +103,12 @@ function readBody(req: http.IncomingMessage): Promise<string | null> {
     req.on('data', (c: Buffer) => {
       size += c.length;
       if (size > MAX_BODY) {
-        resolve(null);
-        req.destroy();
+        // Read to the end (requestTimeout bounds it) so the 413 reaches the client: a reset would make
+        // it resend the same body forever.
+        chunks.length = 0;
       } else chunks.push(c);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(size > MAX_BODY ? null : Buffer.concat(chunks).toString('utf8')));
     req.on('error', () => resolve(null));
   });
 }
@@ -135,7 +141,7 @@ export function createLocalApi(o: LocalApiOptions): {
 
       if (req.method === 'GET' && url === '/v1/policy') {
         const snap = o.policy.snapshot();
-        const etag = `"${snap.revision}"`;
+        const etag = policyEtag(snap);
         if (req.headers['if-none-match'] === etag) {
           res.writeHead(304, { etag });
           return res.end();
@@ -153,14 +159,17 @@ export function createLocalApi(o: LocalApiOptions): {
           return json(res, 400, { error: 'invalid body' });
         }
         let accepted = 0;
-        for (const s of parsed.signals) {
-          const ev = signalToEvent(s, o.simulated);
+        for (const candidate of parsed.signals.slice(0, MAX_SIGNALS)) {
+          const s = SignalSchema.safeParse(candidate);
+          const ev = s.success ? signalToEvent(s.data, o.simulated) : null;
           if (ev) {
             o.onEvent(ev);
             accepted++;
           }
         }
         if (parsed.dropped) o.counters.inc('sdk_signals_dropped', parsed.dropped);
+        const invalid = parsed.signals.length - accepted;
+        if (invalid > 0) o.counters.inc('sdk_signals_invalid', invalid);
         o.counters.inc('sdk_signals', accepted);
         return json(res, 202, { accepted });
       }

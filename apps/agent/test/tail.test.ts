@@ -102,3 +102,23 @@ test('over-long lines are dropped and counted, not buffered forever', async () =
   assert.ok(counters.get('lines_dropped_oversize') >= 1);
   await t.stop();
 });
+
+test('an unreadable log is reported once, and read as soon as it can be', async (t) => {
+  if (process.getuid?.() === 0) return t.skip('root can read everything');
+  const { dir, logs, lines, file } = setup();
+  const warnings: string[] = [];
+  const log = { debug() {}, info() {}, error() {}, warn: (m: string) => warnings.push(m) };
+  const tail = new TailManager({
+    sources: [{ kind: 'web', dir: logs, match: /^ds-web\.jsonl$/, decoyId: 'ds-web' }],
+    statePath: path.join(dir, 'state', 'offsets.json'),
+    onLine: (l) => lines.push(l),
+    log: log as never,
+  });
+  fs.writeFileSync(file, '{"a":1}\n', { mode: 0o000 });
+  for (let i = 0; i < 6; i++) await tail.pollOnce();
+  assert.deepEqual(warnings, ['cannot read decoy log']);
+  fs.chmodSync(file, 0o644);
+  await tail.pollOnce();
+  assert.equal(lines.length, 1);
+  await tail.stop();
+});

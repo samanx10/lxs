@@ -59,7 +59,14 @@ interface FileState {
   carry: Buffer;
   /** Inside an over-long line: discard until the next newline. */
   skipping: boolean;
+  /** Consecutive polls in which the path did not exist. */
+  missing: number;
+  /** Already warned that this file exists but cannot be opened. */
+  warned: boolean;
 }
+
+/** A deleted file is let go after this many polls (its open handle would keep the disk space in use). */
+const GONE_AFTER = 3;
 
 type Persisted = Record<string, { ino: string; offset: number }>;
 
@@ -167,11 +174,19 @@ export class TailManager {
             consumed: 0,
             carry: Buffer.alloc(0),
             skipping: false,
+            missing: 0,
+            warned: false,
           });
         }
       }
     }
-    for (const f of this.files.values()) await this.readFile(f);
+    for (const f of [...this.files.values()]) {
+      await this.readFile(f);
+      if (f.missing < GONE_AFTER) continue;
+      await f.fh?.close().catch(() => undefined);
+      this.files.delete(f.path);
+      delete this.persisted[f.path];
+    }
   }
 
   private async open(f: FileState): Promise<boolean> {
@@ -186,15 +201,30 @@ export class TailManager {
       f.carry = Buffer.alloc(0);
       f.skipping = false;
       return true;
-    } catch {
+    } catch (e) {
       f.fh = null;
+      const code = (e as NodeJS.ErrnoException).code;
+      if (code !== 'ENOENT' && !f.warned) {
+        // A decoy whose log cannot be read reports nothing: never let that pass in silence.
+        f.warned = true;
+        this.opts.log?.warn('cannot read decoy log', { file: f.path, error: code });
+      }
       return false;
     }
   }
 
   private async readFile(f: FileState): Promise<void> {
     for (let rounds = 0; rounds < 8; rounds++) {
-      if (!f.fh && !(await this.open(f))) return;
+      if (!f.fh && !(await this.open(f))) {
+        // An unreadable file still exists: keep it, so the warning is given once.
+        if (!f.warned) f.missing++;
+        else
+          f.missing = await fs.promises.access(f.path).then(
+            () => 0,
+            () => f.missing + 1,
+          );
+        return;
+      }
       const fh = f.fh as fs.promises.FileHandle;
       // Drain the open handle (this is what picks up the tail of a rotated file).
       const buf = Buffer.allocUnsafe(CHUNK);
@@ -215,6 +245,7 @@ export class TailManager {
       }
       // Rotated (path now points at a different inode)?
       const pathStat = await fs.promises.stat(f.path).catch(() => null);
+      f.missing = pathStat ? 0 : f.missing + 1;
       if (pathStat && String(pathStat.ino) !== f.ino) {
         await fh.close().catch(() => undefined);
         f.fh = null;

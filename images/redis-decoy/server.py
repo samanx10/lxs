@@ -1,31 +1,85 @@
 #!/usr/bin/env python3
 """Small, bounded RESP2 decoy. It never persists data or performs external actions."""
-import datetime, json, os, socket, socketserver, threading
+import collections, datetime, json, os, socketserver, threading, time
 
 DECOY = os.getenv('FALSEDOOR_DECOY_ID', 'redis-decoy')
 SEED = os.getenv('FALSEDOOR_REDIS_SEED', 'finance')
 REQUIRE = os.getenv('FALSEDOOR_REDIS_REQUIRE_PASSWORD') == '1'
-LOG = "/var/log/falsedoor/redis.jsonl"
-LOCK = threading.Lock()
-LIMIT = 20000
-try:
-    COUNT = sum(1 for _ in open(LOG, encoding='utf-8'))
-except OSError:
-    COUNT = 0
+PORT = int(os.getenv('FALSEDOOR_REDIS_PORT', '6379'))
+LOG = os.path.join(os.getenv('FALSEDOOR_LOG_DIR', '/var/log/falsedoor'), 'redis.jsonl')
+# Disk use is bounded by rotation (one live file and one old one), never by going silent.
+MAX_BYTES = int(os.getenv('FALSEDOOR_REDIS_LOG_MAX_BYTES', str(5 * 1024 * 1024)))
+PER_SOURCE = 120        # lines per source per minute
+PER_SECOND, BURST = 100, 300  # lines from all sources together
+MAX_SOURCES = 5000
 KEYS = ([('finance:users', '2'), ('finance:payments:recent', '3'), ('finance:session:fake-01', 'active')]
         if SEED == 'finance' else [('shop:users', '2'), ('shop:orders:recent', '3'), ('shop:session:fake-01', 'active')])
-os.makedirs(os.path.dirname(LOG), exist_ok=True)
-open(LOG, 'a', encoding='utf-8').close()
+WRITES = ('SET','DEL','INCR','LPUSH','FLUSHALL','FLUSHDB','CONFIG','EVAL','SAVE','BGSAVE','REPLICAOF','SLAVEOF')
+READS = ('KEYS','SCAN','GET','HGET','LRANGE','SMEMBERS','ZRANGE','HGETALL')
+KNOWN = frozenset(('AUTH','PING','INFO','CLIENT','SELECT','COMMAND') + WRITES + READS)
+STARTED = time.time()
 
-def log(ip, port, cmd, outcome='success'):
-    global COUNT
-    with LOCK:
-        if COUNT >= LIMIT: return
-        COUNT += 1
-        os.makedirs(os.path.dirname(LOG), exist_ok=True)
-        row = {'ts': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'src_ip': ip,
-               'src_port': port, 'command': cmd[:64], 'outcome': outcome}
-        with open(LOG, 'a', encoding='utf-8') as f: f.write(json.dumps(row, separators=(',', ':'))+'\n')
+
+class Log:
+    """JSONL log with rate limits that recover. Past its share, a source still gets one line per minute for
+    each known command, so a PING flood cannot hide the FLUSHALL that follows it."""
+
+    def __init__(self, path, now=time.monotonic):
+        self.path, self.now, self.lock = path, now, threading.Lock()
+        self.sources = collections.OrderedDict()  # ip -> [minute, lines, commands seen past the limit]
+        self.tokens, self.refilled = BURST, now()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, 'a', encoding='utf-8').close()
+        self.size = os.path.getsize(path)
+
+    def allowed(self, ip, cmd):
+        t = self.now()
+        minute = int(t // 60)
+        s = self.sources.pop(ip, None)
+        if s is None or s[0] != minute: s = [minute, 0, set()]
+        self.sources[ip] = s
+        if len(self.sources) > MAX_SOURCES: self.sources.popitem(last=False)
+        over = s[1] >= PER_SOURCE
+        if over and (cmd not in KNOWN or cmd in s[2]): return False
+        self.tokens = min(BURST, self.tokens + (t - self.refilled) * PER_SECOND)
+        self.refilled = t
+        if self.tokens < 1: return False
+        self.tokens -= 1
+        s[1] += 1
+        if over: s[2].add(cmd)
+        return True
+
+    def write(self, ip, port, cmd, outcome='success'):
+        with self.lock:
+            if not self.allowed(ip, cmd): return
+            row = {'ts': datetime.datetime.now(datetime.timezone.utc).isoformat(), 'src_ip': ip,
+                   'src_port': port, 'command': cmd[:64], 'outcome': outcome}
+            line = json.dumps(row, separators=(',', ':')) + '\n'
+            try:
+                if self.size + len(line) > MAX_BYTES:
+                    os.replace(self.path, self.path + '.1')
+                    self.size = 0
+                with open(self.path, 'a', encoding='utf-8') as f: f.write(line)
+                self.size += len(line)
+            except OSError:
+                pass  # a full or read-only volume must not take the decoy down
+
+
+def bulk(text):
+    data = text.encode()
+    return b'$%d\r\n%s\r\n' % (len(data), data)
+
+
+def info():
+    up = int(time.time() - STARTED)
+    return bulk('\r\n'.join((
+        '# Server', 'redis_version:7.2.0', 'redis_mode:standalone', 'os:Linux 6.1.0-18-amd64 x86_64',
+        'arch_bits:64', 'tcp_port:6379', f'uptime_in_seconds:{up}', f'uptime_in_days:{up // 86400}', '',
+        '# Clients', 'connected_clients:3', '',
+        '# Memory', 'used_memory:1187624', 'used_memory_human:1.13M', '',
+        '# Replication', 'role:master', 'connected_slaves:0', '',
+        '# Keyspace', f'db0:keys={len(KEYS)},expires=0,avg_ttl=0', '')))
+
 
 def read_resp(r):
     line = r.readline(8193)
@@ -43,7 +97,8 @@ def read_resp(r):
         return out
     if line.startswith(b'+') or line.startswith(b'$'):
         return [line[1:].strip().decode('utf-8','replace')]
-    return None
+    # Inline commands ("INFO" typed over a raw connection): what netcat and many scanners send.
+    return line.decode('utf-8','replace').split()[:64]
 
 class Handler(socketserver.StreamRequestHandler):
     timeout = 15
@@ -54,19 +109,16 @@ class Handler(socketserver.StreamRequestHandler):
             except Exception: return
             if not args: return
             cmd=args[0].upper()
-            if cmd in ('AUTH','PING','INFO','CLIENT','SELECT','COMMAND'):
-                safe=cmd
-            else: safe=cmd
             if cmd == 'AUTH':
                 authed = len(args) >= 2 and args[-1] in ('readonly','redis_fake_only')
-                log(self.client_address[0], self.client_address[1], 'AUTH', 'success' if authed else 'failure')
+                LOGGER.write(self.client_address[0], self.client_address[1], 'AUTH', 'success' if authed else 'failure')
                 self.wfile.write(b'+OK\r\n' if authed else b'-ERR invalid password\r\n'); continue
             if not authed:
-                log(self.client_address[0], self.client_address[1], safe, 'failure'); self.wfile.write(b'-NOAUTH Authentication required.\r\n'); continue
-            log(self.client_address[0], self.client_address[1], safe)
+                LOGGER.write(self.client_address[0], self.client_address[1], cmd, 'failure'); self.wfile.write(b'-NOAUTH Authentication required.\r\n'); continue
+            LOGGER.write(self.client_address[0], self.client_address[1], cmd)
+            if cmd in ('POST','HOST:'): return  # an HTTP request: real Redis hangs up here too
             if cmd == 'PING': self.wfile.write(b'+PONG\r\n')
-            elif cmd == 'INFO': self.wfile.write(b'$39\r\n# Server\r\nredis_version:7.2.0\r\n\r\n')
-            elif cmd == 'AUTH': self.wfile.write(b'+OK\r\n')
+            elif cmd == 'INFO': self.wfile.write(info())
             elif cmd in ('CLIENT','SELECT','COMMAND'): self.wfile.write(b'+OK\r\n')
             elif cmd == 'KEYS':
                 values=[k for k,_ in KEYS if len(args)<2 or args[1] == '*' or args[1].strip('*') in k]
@@ -79,7 +131,7 @@ class Handler(socketserver.StreamRequestHandler):
                 self.wfile.write(b'$-1\r\n' if value is None else f'${len(value)}\r\n{value}\r\n'.encode())
             elif cmd in ('HGET','LRANGE','SMEMBERS','ZRANGE','HGETALL'):
                 self.wfile.write(b'*0\r\n')
-            elif cmd in ('SET','DEL','INCR','LPUSH','FLUSHALL','FLUSHDB','CONFIG','EVAL','SAVE','BGSAVE','REPLICAOF','SLAVEOF'):
+            elif cmd in WRITES:
                 self.wfile.write(b'+OK\r\n')
             else: self.wfile.write(b'-ERR unknown command\r\n')
 
@@ -106,4 +158,5 @@ class Server(socketserver.ThreadingTCPServer):
             self.clients.release()
 
 if __name__ == '__main__':
-    with Server(('0.0.0.0',6379), Handler) as s: s.serve_forever()
+    LOGGER = Log(LOG)
+    with Server(('0.0.0.0', PORT), Handler) as s: s.serve_forever()

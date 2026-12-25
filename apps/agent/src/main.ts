@@ -13,6 +13,7 @@ import {
 import { PlatformClient, type RegisterResponse } from './platform.js';
 import { loadHoneytokenHashes, PolicyPoller, PolicyStore } from './policy.js';
 import { Shipper } from './ship.js';
+import { StateFile } from './state.js';
 import { TailManager, type TailSource, telemetryTailSources } from './tail.js';
 import { Counters, createLogger, registerSecret } from './telemetry.js';
 
@@ -31,6 +32,9 @@ interface Manifest {
   /** Present when decoy.config declares `telemetry`; lists which production logs to tail. */
   telemetry?: { sources?: string[] };
 }
+
+/** Postgres starts a new file every 10 MB: postgres-20261225-101500.json. */
+const POSTGRES_LOG = /^postgres(-\d{8}-\d{6})?\.json$/;
 
 const readJson = <T>(file: string): T | null => {
   try {
@@ -88,7 +92,12 @@ async function main(): Promise<void> {
     mints.load();
     for (const [hash, id] of Object.entries(mints.entries())) policy.addHoneytoken(hash, id);
   }
-  let sensorId: string | undefined;
+  // A restart while the platform is down resumes from the last run: blocks stay enforced and decoy
+  // hits are still tailed, watch-listed and spooled.
+  const state = new StateFile(cfg.stateDir, cfg.endpoint, cfg.key, log);
+  const saved = state.load();
+  if (saved?.policy) policy.update(saved.policy);
+  let sensorId: string | undefined = saved?.registration.sensor_id;
   let shipper: Shipper | undefined;
   let tail: TailManager | undefined;
 
@@ -148,19 +157,25 @@ async function main(): Promise<void> {
       posture: manifest.posture ?? {},
     },
   };
-  let reg: RegisterResponse | undefined;
-  for (let attempt = 0; !reg; attempt++) {
-    try {
-      reg = await client.register(registerBody);
-    } catch (e) {
-      const wait = Math.min(60_000, 1000 * 2 ** Math.min(attempt, 6));
-      log.warn('register failed; retrying', { error: (e as Error).message, retry_in_ms: wait });
-      await delay(wait);
+  const register = async (): Promise<RegisterResponse> => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const r = await client.register(registerBody);
+        sensorId = r.sensor_id;
+        state.saveRegistration(r);
+        log.info('registered', { sensor_id: r.sensor_id, project: r.project?.name });
+        return r;
+      } catch (e) {
+        const wait = Math.min(60_000, 1000 * 2 ** Math.min(attempt, 6));
+        log.warn('register failed; retrying', { error: (e as Error).message, retry_in_ms: wait });
+        await delay(wait);
+      }
     }
-  }
-  sensorId = reg.sensor_id;
+  };
+  // Only the very first run has to wait: without a salt, captured passwords cannot be hashed.
+  const registering = register();
+  const reg = saved?.registration ?? (await registering);
   const heartbeatMs = (reg.heartbeat_seconds ?? cfg.heartbeatSeconds) * 1000;
-  log.info('registered', { sensor_id: sensorId, project: reg.project?.name });
 
   let beat: (() => Promise<void>) | undefined;
   const poller = new PolicyPoller({
@@ -170,6 +185,7 @@ async function main(): Promise<void> {
     counters,
     log,
     onApplied: () => void beat?.(), // do not leave a block pending until the next heartbeat
+    onUpdate: () => state.savePolicy(policy.current),
   });
   poller.start();
 
@@ -204,16 +220,18 @@ async function main(): Promise<void> {
   } catch {
     log.warn('common-credentials list not found; using the built-in minimal list');
   }
-  const normalizer: LineNormalizer = await createNormalizer(
-    {
-      salt: reg.password_salt ?? '',
-      commonCredsText: commonText,
-      simulated: cfg.markSimulated,
-      sshPorts,
-      honeyReads,
-    },
-    log,
-  );
+  const normalizerWith = (salt: string): Promise<LineNormalizer> =>
+    createNormalizer(
+      {
+        salt,
+        commonCredsText: commonText,
+        simulated: cfg.markSimulated,
+        sshPorts,
+        honeyReads,
+      },
+      log,
+    );
+  let normalizer = await normalizerWith(reg.password_salt ?? '');
   log.info('normalizer ready', { impl: normalizer.name });
   const aggregator = new AuthAggregator();
 
@@ -245,7 +263,7 @@ async function main(): Promise<void> {
       sources.push({
         kind: 'postgres',
         dir: path.join(cfg.logDir, d.id),
-        match: /^postgres\.json$/,
+        match: POSTGRES_LOG,
         decoyId: d.id,
       });
   }
@@ -289,17 +307,26 @@ async function main(): Promise<void> {
   }, 10_000);
 
   // Heartbeat.
+  const hasPostgresLog = (dir: string): boolean => {
+    try {
+      return fs.readdirSync(dir).some((n) => POSTGRES_LOG.test(n));
+    } catch {
+      return false;
+    }
+  };
   const decoyStatus = (): Array<{ decoy_key: string; status: string }> =>
     manifest.decoys.map((d) => {
-      const file =
-        d.type === 'ssh'
-          ? path.join(cfg.logDir, d.id, 'cowrie.json')
-          : d.type === 'redis'
-            ? path.join(cfg.logDir, d.id, 'redis.jsonl')
-            : d.type === 'postgres'
-              ? path.join(cfg.logDir, d.id, 'postgres.json')
-              : path.join(cfg.logDir, 'web', 'ds-web.jsonl');
-      return { decoy_key: d.id, status: fs.existsSync(file) ? 'healthy' : 'degraded' };
+      const up =
+        d.type === 'postgres'
+          ? hasPostgresLog(path.join(cfg.logDir, d.id))
+          : fs.existsSync(
+              d.type === 'ssh'
+                ? path.join(cfg.logDir, d.id, 'cowrie.json')
+                : d.type === 'redis'
+                  ? path.join(cfg.logDir, d.id, 'redis.jsonl')
+                  : path.join(cfg.logDir, 'web', 'ds-web.jsonl'),
+            );
+      return { decoy_key: d.id, status: up ? 'healthy' : 'degraded' };
     });
   const sendHeartbeat = async (): Promise<void> => {
     const s = shipper?.stats();
@@ -320,6 +347,14 @@ async function main(): Promise<void> {
   beat = sendHeartbeat;
   const beatTimer = setInterval(() => void sendHeartbeat(), heartbeatMs);
   void sendHeartbeat();
+  if (saved) {
+    log.info('resumed from saved state', { policy_version: policy.appliedVersion });
+    void registering.then(async (r) => {
+      if (r.password_salt !== reg.password_salt)
+        normalizer = await normalizerWith(r.password_salt ?? '');
+      void sendHeartbeat();
+    });
+  }
 
   let stopping = false;
   const shutdown = async (sig: string): Promise<void> => {

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { isIP } from 'node:net';
+import { LruMap } from './lru.js';
 import type { PlatformClient } from './platform.js';
 import type { Counters, Logger } from './telemetry.js';
 
@@ -24,9 +25,42 @@ export interface PolicySnapshot {
   allowlist: string[];
   /** sha256(token) -> honeytoken id. Plaintext tokens never leave the agent. */
   honeytokens: Record<string, string>;
-  /** Local revision: bumps on any change (remote policy or locally seen watch IP). Used as the SDK's ETag. */
+  /** Local revision: bumps on any change (remote policy or locally seen watch IP). Restarts at 1 with the agent. */
   revision: number;
 }
+
+/**
+ * The SDK's ETag: a hash of what is served. A counter would repeat after a restart (a different policy
+ * under the same tag, answered 304) and would not change when a block simply expires.
+ */
+export function policyEtag(snap: PolicySnapshot): string {
+  const { revision: _r, ...served } = snap;
+  return `"${createHash('sha256').update(JSON.stringify(served)).digest('hex').slice(0, 32)}"`;
+}
+
+/**
+ * What to watch for one source. An IPv6 client owns at least a /64, so the whole /64 is one entry:
+ * otherwise a single attacker could push every other source off the list by rotating addresses.
+ */
+export function watchKey(ip: string): string | null {
+  const addr = ip.split('%')[0] as string;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(addr)?.[1];
+  if (mapped && isIP(mapped) === 4) return mapped;
+  if (isIP(addr) === 4) return addr;
+  if (isIP(addr) !== 6) return null;
+  const [head = '', tail] = addr.split('::');
+  const groups = (s: string): string[] =>
+    s === '' ? [] : s.split(':').flatMap((g) => (g.includes('.') ? ['0', '0'] : [g]));
+  const h = groups(head);
+  const t = tail === undefined ? [] : groups(tail);
+  const all = [...h, ...Array<string>(8 - h.length - t.length).fill('0'), ...t];
+  const net = all.slice(0, 4).map((g) => Number.parseInt(g, 16).toString(16));
+  return `${net.join(':')}::/64`;
+}
+
+const MAX_LOCAL_WATCH = 10_000;
+/** Same bound as MintRegistry. */
+const MAX_MINTED = 20_000;
 
 const isIpOrCidr = (s: string): boolean => {
   const [addr = '', bits] = s.split('/');
@@ -95,16 +129,25 @@ export function loadHoneytokenHashes(file: string): Record<string, string> {
  */
 export class PolicyStore {
   private remote: RemotePolicy = { version: 0, blocklist: [], watchlist: [], allowlist: [] };
-  private readonly local = new Map<string, number>(); // ip -> expiry
+  /** IPv4 address or IPv6 /64 -> expiry. The least recently seen source falls off a full list. */
+  private readonly local: LruMap<number>;
   /** Per-visitor tokens registered from ds-web mint lines (sha256 -> mint id). */
-  private readonly minted = new Map<string, string>();
+  private readonly minted = new LruMap<string>(MAX_MINTED);
   private rev = 1;
 
   constructor(
     private readonly honeytokens: Record<string, string>,
     private readonly localWatchTtlMs = 24 * 3600 * 1000,
     private readonly now: () => number = Date.now,
-  ) {}
+    maxLocalWatch = MAX_LOCAL_WATCH,
+  ) {
+    this.local = new LruMap<number>(maxLocalWatch);
+  }
+
+  /** The platform's part of the policy, as last applied (saved so a restart can resume from it). */
+  get current(): RemotePolicy {
+    return this.remote;
+  }
 
   get appliedVersion(): number {
     return this.remote.version;
@@ -116,11 +159,11 @@ export class PolicyStore {
   }
 
   addLocalWatch(ip: string): void {
-    if (isIP(ip) === 0) return;
-    const had = this.local.has(ip);
-    this.local.set(ip, this.now() + this.localWatchTtlMs);
-    if (this.local.size > 50_000) this.prune();
-    if (!had) this.rev++;
+    const key = watchKey(ip);
+    if (key === null) return;
+    const known = this.local.get(key) !== undefined;
+    this.local.set(key, this.now() + this.localWatchTtlMs);
+    if (!known) this.rev++;
   }
 
   /** Recognise one more token (a per-visitor mint). Bumps the revision so the SDK refetches. */
@@ -132,24 +175,25 @@ export class PolicyStore {
 
   private prune(): void {
     const t = this.now();
-    for (const [ip, exp] of this.local) if (exp < t) this.local.delete(ip);
+    for (const [ip, exp] of this.local.entries()) if (exp < t) this.local.delete(ip);
   }
 
   snapshot(): PolicySnapshot {
     const t = this.now();
     this.prune();
-    const watch = new Set([...this.remote.watchlist, ...this.local.keys()]);
+    const watch = new Set(this.remote.watchlist);
+    for (const [ip] of this.local.entries()) watch.add(ip);
     return {
       version: this.remote.version,
       blocklist: this.remote.blocklist
         .filter((b) => b.expiresAt === null || b.expiresAt > t)
         .map((b) => b.ip),
-      watchlist: [...watch],
+      watchlist: [...watch].sort(), // stable order: a source seen again must not change the ETag
       allowlist: this.remote.allowlist,
       honeytokens:
         this.minted.size === 0
           ? this.honeytokens
-          : { ...Object.fromEntries(this.minted), ...this.honeytokens },
+          : { ...Object.fromEntries(this.minted.entries()), ...this.honeytokens },
       revision: this.rev,
     };
   }
@@ -163,6 +207,8 @@ export interface PollerOptions {
   log?: Logger;
   /** Called after a new policy version takes effect, so it can be acknowledged at once. */
   onApplied?: () => void;
+  /** Called after every policy document received (same version or not), so it can be saved. */
+  onUpdate?: () => void;
 }
 
 /** Pull-only: the platform never dials in. ETag keeps the common case to a 304. */
@@ -189,6 +235,7 @@ export class PolicyPoller {
         this.etag = r.etag;
         const changed = parsed.version !== this.o.store.appliedVersion;
         this.o.store.update(parsed);
+        this.o.onUpdate?.();
         this.failures = 0;
         if (parsed.pollIntervalSeconds) this.interval = parsed.pollIntervalSeconds;
         this.o.counters.inc('policy_updates');
