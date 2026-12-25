@@ -266,7 +266,28 @@ export async function incidentRoutes(app: FastifyInstance): Promise<void> {
       }
     }
     if (b.assignee_id !== undefined) set.assigneeId = b.assignee_id;
-    await db.update(incidents).set(set).where(eq(incidents.id, r.id)); // 23505 (another active incident) -> 409
+    const reopening =
+      (b.status === 'open' || b.status === 'acknowledged') &&
+      (r.status === 'resolved' || r.status === 'false_positive');
+    if (reopening) {
+      // One active incident per source: new events would otherwise join either one at random.
+      const [other] = await db
+        .select({ number: incidents.number })
+        .from(incidents)
+        .where(
+          and(
+            eq(incidents.projectId, project.id),
+            eq(incidents.attackerId, r.attackerId),
+            inArray(incidents.status, ['open', 'acknowledged']),
+          ),
+        )
+        .limit(1);
+      if (other)
+        throw conflict(
+          `Incident #${other.number} is already open for this source; work on that one instead`,
+        );
+    }
+    await db.update(incidents).set(set).where(eq(incidents.id, r.id));
     await audit(db, {
       orgId: project.orgId,
       projectId: project.id,

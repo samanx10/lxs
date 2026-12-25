@@ -182,7 +182,8 @@ export function targetGuard(
 /**
  * The auto-block decision. Rules, in order:
  *  1. policy enabled; not sample data; incident open or acknowledged; the policy has not
- *     already acted on this incident (blocked, would-block, or refused: undo is final);
+ *     already acted on this incident (would-block, refused, undone by a person, or an expired
+ *     block with no activity since);
  *  2. severity >= min_severity; label in labels (empty = any); real asset touched if required;
  *  3. target guard (valid IP, not allowlisted, not a platform range, not private unless allowed);
  *  4. not already blocked, not unblocked by a person within the block duration;

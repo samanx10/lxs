@@ -2,19 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import { ZodError } from 'zod';
 import { HttpError } from '../lib/errors.js';
-
-interface PgErr {
-  code?: string;
-  cause?: PgErr;
-}
-
-function pgCode(err: unknown): PgErr | undefined {
-  let e = err as PgErr | undefined;
-  for (let i = 0; e && i < 4; i++, e = e.cause) {
-    if (typeof e.code === 'string' && /^[0-9A-Z]{5}$/.test(e.code)) return e;
-  }
-  return undefined;
-}
+import { pgError } from '../lib/pg-error.js';
 
 /** §8.10 error envelope: { error: { code, message, details, request_id } } — never echoes secrets. */
 export default fp(async function errorHandler(app: FastifyInstance) {
@@ -25,7 +13,7 @@ export default fp(async function errorHandler(app: FastifyInstance) {
     let details: unknown;
 
     const e = err as { statusCode?: number; code?: string; message?: string };
-    const pg = pgCode(err);
+    const pg = pgError(err);
 
     if (err instanceof HttpError) {
       status = err.status;
@@ -39,7 +27,7 @@ export default fp(async function errorHandler(app: FastifyInstance) {
       details = err.issues
         .slice(0, 20)
         .map((i) => ({ path: i.path.join('.'), message: i.message }));
-    } else if (pg && ['22P02', '22P03', '22007', '22008', '22023'].includes(pg.code ?? '')) {
+    } else if (pg?.code?.startsWith('22')) {
       status = 422;
       code = 'invalid_value';
       message = 'A value has an invalid format';

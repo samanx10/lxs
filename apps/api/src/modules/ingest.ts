@@ -8,6 +8,7 @@ import { db } from '../db/client.js';
 import { decoys, events, sensors } from '../db/schema.js';
 import { env } from '../env.js';
 import { enqueueProcessSources } from '../jobs/queue.js';
+import { cleanJson } from '../lib/clean-text.js';
 import { HttpError, invalid } from '../lib/errors.js';
 import {
   loadAttributions,
@@ -17,6 +18,7 @@ import {
   usedMintIds,
 } from '../lib/honeytoken-attribution.js';
 import { parse } from '../lib/parse.js';
+import { isDataError } from '../lib/pg-error.js';
 import { requireIngestKey } from '../plugins/bearer-key.js';
 import * as metrics from '../plugins/metrics.js';
 import { ingestRateLimit, releaseIngestQuota, reserveIngestQuota } from '../plugins/rate-limit.js';
@@ -103,7 +105,8 @@ export async function ingestEvents(opts: {
 }): Promise<IngestResult> {
   const valid: DecoyEvent[] = [];
   const rejected: IngestResult['rejected'] = [];
-  opts.rawEvents.forEach((raw, index) => {
+  opts.rawEvents.forEach((sent, index) => {
+    const raw = cleanJson(sent);
     const r = DecoyEvent.safeParse(raw);
     if (r.success) valid.push(r.data);
     else
@@ -230,7 +233,10 @@ export async function ingestEvents(opts: {
       }
       if (usedNow.length) await markMintsUsed(tx, opts.projectId, usedNow);
     });
-  } catch {
+  } catch (err) {
+    // Refused data must not be a 503: the agent would resend the same batch forever and the
+    // sensor would go silent. On a 422 it splits the batch and drops only the bad event.
+    if (isDataError(err)) throw invalid('The batch holds a value that cannot be stored');
     throw new HttpError(503, 'unavailable', 'Storage unavailable; keep buffering and retry');
   }
 

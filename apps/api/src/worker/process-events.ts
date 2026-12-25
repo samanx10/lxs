@@ -28,6 +28,8 @@ import { computeUncovered, needsAssessment } from './uncovered.js';
 const INACTIVITY_MS = 24 * 3600 * 1000;
 const MAX_PER_RUN = 5000;
 const CHAIN_LIMIT = 5000;
+/** incidents.event_count is a Postgres integer. */
+const MAX_EVENT_COUNT = 2_147_483_647;
 /** A coalesced (per-source) job drains at most this many MAX_PER_RUN rounds before leaving the rest to the sweep. */
 const MAX_ROUNDS = 4;
 
@@ -110,7 +112,8 @@ async function processPending(
     .select({ id: events.id, projectId: events.projectId, srcIp: events.srcIp })
     .from(events)
     .where(and(...filters))
-    .orderBy(asc(events.occurredAt))
+    // Arrival order: a sensor with a wrong clock must not push everyone else's events back.
+    .orderBy(asc(events.receivedAt))
     .limit(MAX_PER_RUN);
   // Nothing new since the last scored event for this source: no chain read at all.
   if (pending.length === 0) return { processed: 0, groups: 0, fetched: 0 };
@@ -177,6 +180,9 @@ async function processGroup(
       .where(and(inArray(events.id, ids), isNull(events.processedAt)))
       .orderBy(asc(events.occurredAt), asc(events.id));
     if (rows.length === 0) return { count: 0, incidentId: null };
+    // Not `ids`: another job may have processed some of those while this one waited for the
+    // lock. They belong to the chain now, so only this batch is left out of it.
+    const batchIds = rows.map((r) => r.id);
 
     // Allowlisted sources are stored but never raise incidents.
     const allow = (await tx.execute(
@@ -259,11 +265,11 @@ async function processGroup(
       .from(events)
       .where(
         current
-          ? and(eq(events.incidentId, current.id), notInArray(events.id, ids))
+          ? and(eq(events.incidentId, current.id), notInArray(events.id, batchIds))
           : and(
               eq(events.projectId, projectId),
               eq(events.srcIp, srcIp),
-              notInArray(events.id, ids),
+              notInArray(events.id, batchIds),
               isNull(events.attackerId),
               isNull(events.incidentId),
               dsql`${events.processedAt} is not null`,
@@ -454,7 +460,7 @@ async function processGroup(
     const first = current && current.firstEventAt < chainFirst ? current.firstEventAt : chainFirst;
     const last = current && current.lastEventAt > chainLast ? current.lastEventAt : chainLast;
     const eventCount = current
-      ? current.eventCount + rows.reduce((s, r) => s + r.count, 0)
+      ? Math.min(MAX_EVENT_COUNT, current.eventCount + rows.reduce((s, r) => s + r.count, 0))
       : chainRows.reduce((s, r) => s + r.count, 0);
     const title = makeTitle(srcIp, verdict);
     await tx

@@ -35,6 +35,35 @@ import { weeklyDigest } from './weekly-digest.js';
 
 const timers: NodeJS.Timeout[] = [];
 
+/** pg-boss's minimum. Its default (2 s, one job at a time) drained half a job per second for everyone. */
+const POLL_SECONDS = 0.5;
+
+/**
+ * Run a batch of jobs side by side. Jobs with the same payload run once (two jobs for one
+ * incident must not both act on it). A failed job is reported on its own, so it is retried
+ * without repeating the others: pg-boss only completes jobs that are still active.
+ */
+export async function runBatch<T extends object>(
+  jobs: { id: string; data: T }[],
+  run: (data: T) => Promise<unknown>,
+  fail: (id: string, err: unknown) => Promise<unknown>,
+): Promise<void> {
+  const byPayload = new Map<string, { id: string; data: T }[]>();
+  for (const j of jobs) {
+    const key = JSON.stringify(j.data);
+    byPayload.set(key, [...(byPayload.get(key) ?? []), j]);
+  }
+  await Promise.all(
+    [...byPayload.values()].map(async (same) => {
+      try {
+        await run(same[0]!.data);
+      } catch (err) {
+        for (const j of same) await fail(j.id, err);
+      }
+    }),
+  );
+}
+
 /** Register queue handlers + schedules (ROLE=worker|all). Falls back to timers when pg-boss is unavailable. */
 export async function startWorker(log: FastifyBaseLogger): Promise<void> {
   const det = await loadDetection();
@@ -61,42 +90,29 @@ export async function startWorker(log: FastifyBaseLogger): Promise<void> {
 
   const boss = getBoss();
   if (boss) {
-    await boss.work<ProcessEventsJob>(QUEUES.processEvents, { batchSize: 4 }, async (jobs) => {
-      for (const j of Array.isArray(jobs) ? jobs : [jobs])
-        await timeJob(QUEUES.processEvents, () =>
-          processEvents((j as { data: ProcessEventsJob }).data),
-        );
-    });
-    await boss.work<NarrateIncidentJob>(QUEUES.narrateIncident, async (jobs) => {
-      for (const j of Array.isArray(jobs) ? jobs : [jobs])
-        await timeJob(QUEUES.narrateIncident, () =>
-          narrateIncident((j as { data: NarrateIncidentJob }).data.incidentId),
-        );
-    });
-    await boss.work<AssessIncidentJob>(QUEUES.assessIncident, async (jobs) => {
-      for (const j of Array.isArray(jobs) ? jobs : [jobs])
-        await timeJob(QUEUES.assessIncident, () =>
-          assessIncident((j as { data: AssessIncidentJob }).data.incidentId),
-        );
-    });
-    await boss.work<NotifyIncidentJob>(QUEUES.notifyIncident, async (jobs) => {
-      for (const j of Array.isArray(jobs) ? jobs : [jobs])
-        await timeJob(QUEUES.notifyIncident, () =>
-          notifyIncident((j as { data: NotifyIncidentJob }).data.incidentId),
-        );
-    });
-    await boss.work<ExportProjectJob>(QUEUES.exportProject, async (jobs) => {
-      for (const j of Array.isArray(jobs) ? jobs : [jobs])
-        await timeJob(QUEUES.exportProject, () =>
-          exportProject((j as { data: ExportProjectJob }).data.exportId),
-        );
-    });
-    await boss.work<AutoBlockJob>(QUEUES.autoBlock, async (jobs) => {
-      for (const j of Array.isArray(jobs) ? jobs : [jobs])
-        await timeJob(QUEUES.autoBlock, () =>
-          autoBlockIncident((j as { data: AutoBlockJob }).data.incidentId),
-        );
-    });
+    const work = <T extends object>(
+      queue: string,
+      batchSize: number,
+      run: (data: T) => Promise<unknown>,
+    ) =>
+      boss.work<T>(queue, { batchSize, pollingIntervalSeconds: POLL_SECONDS }, (jobs) =>
+        runBatch(
+          jobs,
+          (data) => timeJob(queue, () => run(data)),
+          async (id, err) => {
+            log.warn({ err, job: queue, id }, 'job failed; pg-boss will retry it');
+            await boss.fail(queue, id, { message: String((err as Error)?.message ?? err) });
+          },
+        ),
+      );
+    // Batch sizes stay well under the database pool (10): processing holds a connection per
+    // job, the alert and block jobs mostly wait on short queries or on webhooks.
+    await work<ProcessEventsJob>(QUEUES.processEvents, 4, processEvents);
+    await work<NarrateIncidentJob>(QUEUES.narrateIncident, 4, (d) => narrateIncident(d.incidentId));
+    await work<AssessIncidentJob>(QUEUES.assessIncident, 4, (d) => assessIncident(d.incidentId));
+    await work<NotifyIncidentJob>(QUEUES.notifyIncident, 20, (d) => notifyIncident(d.incidentId));
+    await work<AutoBlockJob>(QUEUES.autoBlock, 20, (d) => autoBlockIncident(d.incidentId));
+    await work<ExportProjectJob>(QUEUES.exportProject, 1, (d) => exportProject(d.exportId));
     const cron = async (queue: string, expr: string, fn: () => Promise<unknown>) => {
       await boss.schedule(queue, expr);
       await boss.work(queue, async () => {

@@ -14,6 +14,7 @@ import {
   memberships,
   notificationChannels,
   notificationDeliveries,
+  organizations,
   projects,
   users,
 } from '../db/schema.js';
@@ -185,7 +186,14 @@ export async function weeklyDigest(
   const rows = await db
     .select({ id: projects.id, name: projects.name, orgId: projects.orgId })
     .from(projects)
-    .where(isNull(projects.archivedAt));
+    .innerJoin(organizations, eq(organizations.id, projects.orgId))
+    .where(
+      and(
+        isNull(projects.archivedAt),
+        isNull(projects.deletedAt),
+        isNull(organizations.disabledAt),
+      ),
+    );
   const results: DigestOutcome[] = [];
   for (const p of rows) {
     try {

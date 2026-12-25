@@ -7,7 +7,7 @@ import { env } from '../env.js';
 import { formatTest, generateSigningSecret } from '../lib/alert-delivery.js';
 import { audit } from '../lib/audit.js';
 import { decryptSecret, encryptSecret } from '../lib/channel-crypto.js';
-import { notFound } from '../lib/errors.js';
+import { conflict, notFound } from '../lib/errors.js';
 import { parse } from '../lib/parse.js';
 import { iso } from '../lib/serialize.js';
 import { isUuid, projectAccess, requireSession } from '../plugins/auth-session.js';
@@ -64,6 +64,9 @@ const Patch = z
   .object({ digest: z.boolean().optional(), enabled: z.boolean().optional() })
   .refine((b) => b.digest !== undefined || b.enabled !== undefined, 'Nothing to update');
 
+/** Every alert is sent to every matching channel, so the list is bounded. */
+export const MAX_CHANNELS_PER_PROJECT = 10;
+
 export async function notificationRoutes(app: FastifyInstance): Promise<void> {
   const auth = { preHandler: requireSession };
   const view = (c: typeof notificationChannels.$inferSelect) => ({
@@ -99,6 +102,15 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
       'owner',
     );
     const b = parse(Create, req.body);
+    const existing = await db
+      .select({ id: notificationChannels.id })
+      .from(notificationChannels)
+      .where(eq(notificationChannels.projectId, project.id))
+      .limit(MAX_CHANNELS_PER_PROJECT);
+    if (existing.length >= MAX_CHANNELS_PER_PROJECT)
+      throw conflict(
+        `A project can have at most ${MAX_CHANNELS_PER_PROJECT} notification channels; delete one first`,
+      );
     // Generic webhooks are signed; the secret is returned once, here, and stored encrypted.
     const secret = b.type === 'webhook' ? generateSigningSecret() : null;
     const [c] = await db

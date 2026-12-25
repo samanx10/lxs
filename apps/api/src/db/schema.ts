@@ -371,6 +371,10 @@ export const events = pgTable(
     index('events_project_received_idx').on(t.projectId, t.receivedAt.desc()),
     index('events_project_src_idx').on(t.projectId, t.srcIp, t.occurredAt.desc()),
     index('events_incident_idx').on(t.incidentId, t.occurredAt),
+    // Foreign keys: without these, a write to the parent scans every tenant's events.
+    index('events_attacker_idx').on(t.attackerId),
+    index('events_decoy_idx').on(t.decoyId),
+    index('events_sensor_idx').on(t.sensorId),
     index('events_unprocessed_idx').on(t.id).where(sql`${t.processedAt} is null`),
     index('events_project_sample_idx').on(t.projectId).where(sql`${t.sample}`),
     // Events still holding an attacker-typed password (clear, masked or salted) that the
@@ -474,7 +478,8 @@ export const blocklistEntries = pgTable(
 export const honeytokens = pgTable(
   'honeytokens',
   {
-    id: text('id').primaryKey(),
+    /** The id from decoy.config.ts: unique per project only (presets give every customer the same ids). */
+    id: text('id').notNull(),
     projectId: uuid('project_id')
       .notNull()
       .references(() => projects.id, { onDelete: 'cascade' }),
@@ -485,7 +490,10 @@ export const honeytokens = pgTable(
     createdAt: createdAt(),
     firstUsedAt: ts('first_used_at'),
   },
-  (t) => [uniqueIndex('honeytokens_project_sha_uq').on(t.projectId, t.valueSha256)],
+  (t) => [
+    primaryKey({ columns: [t.projectId, t.id] }),
+    uniqueIndex('honeytokens_project_sha_uq').on(t.projectId, t.valueSha256),
+  ],
 );
 
 /**

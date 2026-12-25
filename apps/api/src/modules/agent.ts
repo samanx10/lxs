@@ -7,6 +7,7 @@ import { containmentReports, decoys, honeytokens, projects, sensors } from '../d
 import { HttpError, invalid, notFound } from '../lib/errors.js';
 import { publish } from '../lib/notify.js';
 import { parse } from '../lib/parse.js';
+import { pgError } from '../lib/pg-error.js';
 import { isUuid } from '../plugins/auth-session.js';
 import { requireIngestKey } from '../plugins/bearer-key.js';
 import { ingestRateLimit } from '../plugins/rate-limit.js';
@@ -145,17 +146,27 @@ export async function agentRoutes(app: FastifyInstance): Promise<void> {
     for (const h of hts) {
       const sha = String(h.sha256 ?? h.value_sha256 ?? '');
       if (!/^[0-9a-f]{64}$/i.test(sha) || typeof h.id !== 'string') continue;
+      const token = {
+        sensorId,
+        kind: String(h.kind ?? 'api_key'),
+        valueSha256: Buffer.from(sha, 'hex'),
+        plantedIn: Array.isArray(h.planted_in) ? h.planted_in.map(String) : [],
+      };
       await db
         .insert(honeytokens)
-        .values({
-          id: h.id.slice(0, 64),
-          projectId: auth.projectId,
-          sensorId,
-          kind: String(h.kind ?? 'api_key'),
-          valueSha256: Buffer.from(sha, 'hex'),
-          plantedIn: Array.isArray(h.planted_in) ? h.planted_in.map(String) : [],
+        .values({ id: h.id.slice(0, 64), projectId: auth.projectId, ...token })
+        // A rebuild can rotate the value: the new one has not been used yet.
+        .onConflictDoUpdate({
+          target: [honeytokens.projectId, honeytokens.id],
+          set: {
+            ...token,
+            firstUsedAt: dsql`case when ${honeytokens.valueSha256} = excluded.value_sha256 then ${honeytokens.firstUsedAt} end`,
+          },
         })
-        .onConflictDoNothing();
+        .catch((err: unknown) => {
+          // The same value is already registered under another id: keep that row.
+          if (pgError(err)?.code !== '23505') throw err;
+        });
     }
 
     const [project] = await db

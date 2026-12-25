@@ -59,14 +59,24 @@ export async function autoBlockIncident(incidentId: string): Promise<AutoBlockDe
   const policy = policyFromRow(pol);
   if (!policy.enabled) return { action: 'skip', reason: 'disabled' };
 
+  // `acted`: a person undid this incident's auto-block, or it expired and the attacker has not
+  // come back since, or the rule was already recorded (would-block, refused) under the current
+  // policy. An attacker who returns after the block expired is blocked again.
   const flags = (await db.execute(dsql`
     select
       exists(select 1 from events e where e.incident_id = ${incident.id}::uuid and e.sample) as sample,
       (exists(select 1 from blocklist_entries b
-               where b.incident_id = ${incident.id}::uuid and b.source = 'auto')
+               where b.incident_id = ${incident.id}::uuid and b.source = 'auto'
+                 and b.removed_at is not null
+                 and (b.removed_by is null or b.removed_by not like 'system:%'
+                      or not exists(select 1 from events e
+                                    where e.incident_id = b.incident_id
+                                      and e.received_at > coalesce(b.expires_at, b.removed_at))))
        or exists(select 1 from response_actions r
                where r.incident_id = ${incident.id}::uuid
-                 and r.type in ('auto_block_dry_run', 'auto_block_refused'))) as acted,
+                 and r.type in ('auto_block_dry_run', 'auto_block_refused')
+                 and r.requested_at >= (select p.updated_at from response_policies p
+                                        where p.project_id = ${project.id}::uuid))) as acted,
       exists(select 1 from blocklist_entries b
              where b.project_id = ${project.id}::uuid and b.ip = ${ip}::inet
                and b.removed_at is null) as blocked,

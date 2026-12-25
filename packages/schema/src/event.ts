@@ -64,7 +64,7 @@ export const DecoyEvent = z.object({
   client_banner: z.string().max(256).optional(),
   asset_name: z.string().max(128).optional(),
   honeytoken_id: z.string().max(64).optional(),
-  count: z.number().int().positive().default(1), // > 1 when the agent aggregated repeats
+  count: z.number().int().positive().max(1_000_000).default(1), // > 1 when the agent aggregated repeats
   simulated: z.boolean().default(false),
   raw: z.record(z.string(), z.unknown()).optional(), // original record, capped at 4 KB
 });

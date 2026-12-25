@@ -266,6 +266,7 @@ export async function enqueueNotifyIncident(
   incidentId: string,
   delaySeconds = NOTIFY_SETTLE_SECONDS,
 ): Promise<void> {
+  const deferred = delaySeconds > NOTIFY_SETTLE_SECONDS;
   const b = getBoss();
   if (b) {
     try {
@@ -275,6 +276,11 @@ export async function enqueueNotifyIncident(
         retryBackoff: true,
         startAfter: Math.max(0, Math.ceil(delaySeconds)),
         expireInSeconds: 120,
+        // At most one job per incident and window; a send that is dropped is covered by the
+        // job queued for the next window, which reads the incident when it runs.
+        singletonKey: deferred ? `${incidentId}:deferred` : incidentId,
+        singletonSeconds: deferred ? 60 : NOTIFY_SETTLE_SECONDS,
+        singletonNextSlot: true,
       });
       return;
     } catch {
